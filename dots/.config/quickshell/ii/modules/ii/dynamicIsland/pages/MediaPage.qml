@@ -67,10 +67,15 @@ Item {
         return { title: title, artist: "" }
     }
 
-    function formatTime(seconds) {
-        if (!seconds || isNaN(seconds) || seconds < 0) return "0:00";
-        const mins = Math.floor(seconds / 60);
-        const secs = Math.floor(seconds % 60);
+    function formatTime(seconds, fallback = "0:00") {
+        if (!seconds || isNaN(seconds) || seconds <= 0) return fallback;
+        seconds = Math.floor(seconds);
+        const hours = Math.floor(seconds / 3600);
+        const mins = Math.floor((seconds % 3600) / 60);
+        const secs = seconds % 60;
+        if (hours > 0) {
+            return hours + ":" + (mins < 10 ? "0" : "") + mins + ":" + (secs < 10 ? "0" : "") + secs;
+        }
         return mins + ":" + (secs < 10 ? "0" : "") + secs;
     }
 
@@ -528,7 +533,7 @@ Item {
                     Item { Layout.fillWidth: true }
 
                     StyledText {
-                        text: root.formatTime(timelinePlayer?.length || activePlayer?.length || 0)
+                        text: root.formatTime(timelinePlayer?.length || activePlayer?.length || 0, "--:--")
                         font.pixelSize: 11
                         font.weight: Font.Medium
                         color: root.secondaryContentColor

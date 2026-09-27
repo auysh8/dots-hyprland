@@ -74,10 +74,12 @@ Item {
         Behavior on blurRadius { NumberAnimation { duration: 300; easing.type: Easing.OutQuad } }
         layer.enabled: blurRadius > 0
         layer.effect: MultiEffect {
+            autoPaddingEnabled: false
             blurEnabled: true
             blurMax: 48
             blur: sidebarRightBackground.blurRadius / 48
-            saturation: 0.5
+            saturation: root.anyDialogOpen ? -0.4 : 0.0
+            brightness: root.anyDialogOpen ? -0.05 : 0.0
         }
 
         ColumnLayout {

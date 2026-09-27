@@ -172,6 +172,7 @@ ApplicationWindow {
                         property bool justCopied: false
                         anchors.left: parent.left
                         anchors.leftMargin: 10
+                        baseSize: navRail.expanded ? 56 : 44
                         iconText: justCopied ? "check" : "edit"
                         buttonText: navRail.expanded ? (justCopied ? Translation.tr("Copied path") : Translation.tr("Source config")) : ""
                         expanded: navRail.expanded
@@ -191,6 +192,8 @@ ApplicationWindow {
                         }
 
                         StyledToolTip {
+                            x: fab.width + 12
+                            y: (fab.height - height) / 2
                             text: Translation.tr("Open raw JSON config")
                         }
                     }
@@ -290,6 +293,13 @@ ApplicationWindow {
                                                     anchors.fill: parent
                                                     buttonRadius: parent.radius
                                                     onClicked: root.currentComponent = modelData.component
+
+                                                    StyledToolTip {
+                                                        visible: !navRail.expanded
+                                                        x: parent.width + 12
+                                                        y: (parent.height - height) / 2
+                                                        text: modelData.name
+                                                    }
 
                                                     RowLayout {
                                                         anchors.fill: parent

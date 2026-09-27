@@ -106,6 +106,7 @@ Item {
                     buttonRadius: Appearance.rounding.full
                     implicitWidth: 28
                     implicitHeight: 28
+                    colBackgroundHover: Appearance.colors.colLayer1Hover
                     onClicked: root.closeRequested()
                     contentItem: MaterialSymbol {
                         anchors.centerIn: parent
@@ -113,6 +114,10 @@ Item {
                         text: "close"
                         iconSize: 16
                         fill: 1
+                        color: Appearance.colors.colOnLayer0
+                    }
+                    StyledToolTip {
+                        text: (typeof Translation !== "undefined" && Translation.tr) ? Translation.tr("Close (Esc)") : "Close (Esc)"
                     }
                 }
             }
@@ -152,6 +157,7 @@ Item {
                         property bool justCopied: false
                         anchors.left: parent.left
                         anchors.leftMargin: 10
+                        baseSize: navRail.expanded ? 56 : 44
                         iconText: justCopied ? "check" : "edit"
                         buttonText: navRail.expanded ? (justCopied ? Translation.tr("Copied path") : Translation.tr("Source config")) : ""
                         expanded: navRail.expanded
@@ -171,6 +177,8 @@ Item {
                         }
 
                         StyledToolTip {
+                            x: fab.width + 12
+                            y: (fab.height - height) / 2
                             text: Translation.tr("Open raw JSON config")
                         }
                     }
@@ -270,6 +278,13 @@ Item {
                                                     anchors.fill: parent
                                                     buttonRadius: parent.radius
                                                     onClicked: root.currentComponent = modelData.component
+
+                                                    StyledToolTip {
+                                                        visible: !navRail.expanded
+                                                        x: parent.width + 12
+                                                        y: (parent.height - height) / 2
+                                                        text: modelData.name
+                                                    }
 
                                                     RowLayout {
                                                         anchors.fill: parent

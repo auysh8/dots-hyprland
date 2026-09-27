@@ -7,10 +7,10 @@ Flickable {
     maximumFlickVelocity: 3500
     boundsBehavior: Flickable.DragOverBounds
 
-    property real touchpadScrollFactor: (Config && Config.options && Config.options.interactions && Config.options.interactions.scrolling) ? Config.options.interactions.scrolling.touchpadScrollFactor : 100
-    property real mouseScrollFactor: (Config && Config.options && Config.options.interactions && Config.options.interactions.scrolling) ? Config.options.interactions.scrolling.mouseScrollFactor : 50
-    property real mouseScrollDeltaThreshold: (Config && Config.options && Config.options.interactions && Config.options.interactions.scrolling) ? Config.options.interactions.scrolling.mouseScrollDeltaThreshold : 120
-    
+    property real touchpadScrollFactor: Config?.options?.interactions?.scrolling?.touchpadScrollFactor ?? 100
+    property real mouseScrollFactor: Config?.options?.interactions?.scrolling?.mouseScrollFactor ?? 50
+    property real mouseScrollDeltaThreshold: Config?.options?.interactions?.scrolling?.mouseScrollDeltaThreshold ?? 120
+    // Accumulated scroll destination so wheel deltas stack while animating
     property real scrollTargetY: 0
     property real scrollTargetX: 0
     property bool showHorizontalScrollBar: false
@@ -25,12 +25,11 @@ Flickable {
         visible: root.isHorizontal && root.showHorizontalScrollBar
     }
 
-    WheelHandler {
-        id: wheelHandler
-        enabled: root.interactive && ((Config && Config.options && Config.options.interactions && Config.options.interactions.scrolling && Config.options.interactions.scrolling.fasterTouchpadScroll !== undefined) ? Config.options.interactions.scrolling.fasterTouchpadScroll : true)
-        target: null
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: (wheelEvent) => {
+    MouseArea {
+        visible: Config?.options?.interactions?.scrolling?.fasterTouchpadScroll ?? true
+        anchors.fill: parent
+        acceptedButtons: Qt.NoButton
+        onWheel: function(wheelEvent) {
             if (root.isHorizontal) {
                 const hasHorizontalDelta = Math.abs(wheelEvent.angleDelta.x) > 0;
                 const isShiftWheel = (wheelEvent.modifiers & Qt.ShiftModifier) && Math.abs(wheelEvent.angleDelta.y) > 0;
@@ -41,10 +40,9 @@ Flickable {
                     const delta = rawDelta / root.mouseScrollDeltaThreshold;
                     var scrollFactor = Math.abs(rawDelta) >= root.mouseScrollDeltaThreshold ? root.mouseScrollFactor : root.touchpadScrollFactor;
 
-                    const minX = -root.leftMargin;
-                    const maxX = Math.max(minX, root.contentWidth + root.rightMargin - root.width);
+                    const maxX = Math.max(0, root.contentWidth - root.width);
                     const base = scrollAnimX.running ? root.scrollTargetX : root.contentX;
-                    var targetX = Math.max(minX, Math.min(base - delta * scrollFactor, maxX));
+                    var targetX = Math.max(0, Math.min(base - delta * scrollFactor, maxX));
 
                     root.scrollTargetX = targetX;
                     root.contentX = targetX;
@@ -54,12 +52,13 @@ Flickable {
                 }
             } else {
                 const delta = wheelEvent.angleDelta.y / root.mouseScrollDeltaThreshold;
+                // The angleDelta.y of a touchpad is usually small and continuous,
+                // while that of a mouse wheel is typically in multiples of ±120.
                 var scrollFactor = Math.abs(wheelEvent.angleDelta.y) >= root.mouseScrollDeltaThreshold ? root.mouseScrollFactor : root.touchpadScrollFactor;
 
-                const minY = -root.topMargin;
-                const maxY = Math.max(minY, root.contentHeight + root.bottomMargin - root.height);
+                const maxY = Math.max(0, root.contentHeight - root.height);
                 const base = scrollAnim.running ? root.scrollTargetY : root.contentY;
-                var targetY = Math.max(minY, Math.min(base - delta * scrollFactor, maxY));
+                var targetY = Math.max(0, Math.min(base - delta * scrollFactor, maxY));
 
                 root.scrollTargetY = targetY;
                 root.contentY = targetY;
@@ -68,15 +67,7 @@ Flickable {
         }
     }
 
-    onMovementStarted: {
-        scrollAnim.stop();
-        scrollAnimX.stop();
-        root.scrollTargetY = root.contentY;
-        root.scrollTargetX = root.contentX;
-    }
-
     Behavior on contentY {
-        enabled: !root.isHorizontal && !root.moving && !root.flicking
         NumberAnimation {
             id: scrollAnim
             duration: Appearance.animation.scroll.duration
@@ -86,7 +77,6 @@ Flickable {
     }
 
     Behavior on contentX {
-        enabled: root.isHorizontal && !root.moving && !root.flicking
         NumberAnimation {
             id: scrollAnimX
             duration: Appearance.animation.scroll.duration
@@ -95,6 +85,7 @@ Flickable {
         }
     }
 
+    // Keep target synced when not animating (e.g., drag/flick or programmatic changes)
     onContentYChanged: {
         if (!scrollAnim.running) {
             root.scrollTargetY = root.contentY;

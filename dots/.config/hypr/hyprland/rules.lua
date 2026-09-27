@@ -6,6 +6,9 @@ hl.window_rule({match = {class = "^()$", title = "^()$" },                   no_
 -- Disable blur for every window
 hl.window_rule({match = {class = ".*" }, no_blur = true })
 
+-- Ignore maximize requests from apps (prevents kitty and other apps from opening maximized)
+hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
+
 -- Floating
 hl.window_rule({match = {title = "^(Open File)(.*)$" },                      center = true})
 hl.window_rule({match = {title = "^(Open File)(.*)$" },                      float = true})
