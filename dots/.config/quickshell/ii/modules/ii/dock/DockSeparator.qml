@@ -3,9 +3,9 @@ import QtQuick
 import QtQuick.Layouts
 
 Rectangle {
-    Layout.topMargin: Appearance.sizes.elevationMargin + dockRow.padding + Appearance.rounding.normal
-    Layout.bottomMargin: Appearance.sizes.hyprlandGapsOut + dockRow.padding + Appearance.rounding.normal
-    Layout.fillHeight: true
-    implicitWidth: 1
+    Layout.alignment: Qt.AlignVCenter
+    implicitWidth: 1.5
+    implicitHeight: 26
+    radius: Appearance.rounding.full
     color: Appearance.colors.colOutlineVariant
 }

@@ -22,8 +22,8 @@ esac
 case "${SKIP_QUICKSHELL}" in
   true) true;;
   *)
-     # Should overwriting the whole directory not only ~/.config/quickshell/ii/ cuz https://github.com/end-4/dots-hyprland/issues/2294#issuecomment-3448671064
-    install_dir__sync dots/.config/quickshell "$XDG_CONFIG_HOME"/quickshell
+     # Overwriting the directory while protecting dynamic runtime venv and user configs
+    install_dir__sync_exclude dots/.config/quickshell "$XDG_CONFIG_HOME"/quickshell "scripts/venv" "music_settings.json"
     ;;
 esac
 
@@ -77,3 +77,53 @@ case "${SKIP_HYPRLAND}" in
 esac
 
 install_file "dots/.local/share/icons/illogical-impulse.svg" "${XDG_DATA_HOME}"/icons/illogical-impulse.svg
+
+# Install dots/.local/bin
+if [ -d "dots/.local/bin" ]; then
+  install_dir "dots/.local/bin" "${XDG_BIN_HOME:-$HOME/.local/bin}"
+  chmod +x "${XDG_BIN_HOME:-$HOME/.local/bin}"/* 2>/dev/null || true
+fi
+
+# Setup Gemini Server venv & systemd user service
+function setup_gemini_server_venv() {
+  local scripts_dir="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/scripts"
+  local venv_dir="$scripts_dir/venv"
+  local req_file="$scripts_dir/requirements.txt"
+
+  if [ -f "$req_file" ] && [ ! -d "$venv_dir" ]; then
+    echo -e "${STY_CYAN}[$0]: Setting up Python venv for Gemini Server...${STY_RST}"
+    if command -v uv >/dev/null 2>&1; then
+      try uv venv "$venv_dir" --python python3
+      try uv pip install -r "$req_file" --python "$venv_dir/bin/python"
+    else
+      try python3 -m venv "$venv_dir"
+      try "$venv_dir/bin/pip" install -r "$req_file"
+    fi
+  fi
+
+  if command -v systemctl >/dev/null 2>&1; then
+    try systemctl --user daemon-reload 2>/dev/null || true
+    try systemctl --user enable gemini-server.service 2>/dev/null || true
+  fi
+}
+setup_gemini_server_venv
+
+# Setup Quickshell Download Monitor native messaging host for Firefox/Zen
+function setup_download_monitor_native_host() {
+  local target_dir="$HOME/.mozilla/native-messaging-hosts"
+  local script_path="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/ii/browser-extension/native/download_monitor.py"
+  mkdir -p "$target_dir"
+  cat << EOF > "$target_dir/com.quickshell.downloadmonitor.json"
+{
+    "name": "com.quickshell.downloadmonitor",
+    "description": "Quickshell Download Monitor",
+    "path": "$script_path",
+    "type": "stdio",
+    "allowed_extensions": [
+        "download-monitor@quickshell.org"
+    ]
+}
+EOF
+  chmod 644 "$target_dir/com.quickshell.downloadmonitor.json"
+}
+setup_download_monitor_native_host

@@ -12,5 +12,6 @@ depends=(
   pipewire-pulse
   libdbusmenu-gtk3
   playerctl
+  mpv
 )
 

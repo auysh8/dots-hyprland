@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Zen AutoFill",
+  "version": "1.0.0",
+  "description": "Automatically fill forms using your resume and local AI.",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "popup/index.html",
+    "default_title": "Zen AutoFill"
+  },
+  "background": {
+    "scripts": ["background/background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/content.js"]
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "zen-autofill@example.com",
+      "strict_min_version": "109.0"
+    }
+  }
+}

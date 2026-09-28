@@ -1,0 +1,14 @@
+[Unit]
+Description=Local Gemini Server for Quickshell & Zen AutoFill
+After=network.target
+PartOf=hyprland-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/quickshell/scripts/venv/bin/python3 -u %h/.config/quickshell/scripts/gemini_server.py
+Restart=always
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=hyprland-session.target default.target

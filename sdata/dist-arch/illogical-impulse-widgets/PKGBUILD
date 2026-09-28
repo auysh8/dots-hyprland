@@ -16,4 +16,5 @@ depends=(
   translate-shell
   wlogout
   libqalculate
+  maplibre-native-qt
 )

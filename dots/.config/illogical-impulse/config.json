@@ -113,7 +113,7 @@
     "transitionDurationMs": 2350,
     "transitionEasingMode": "customBezier",
     "wallpaperAnimation": "wp_disc",
-    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/superman.png",
+    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/shinchan.png",
     "widgets": {
       "calendar": {
         "enable": true,
@@ -159,7 +159,7 @@
         "quote": {
           "enable": true,
           "followClock": false,
-          "text": "Work is worship."
+          "text": "The soul is never born and never dies."
         },
         "showOnlyWhenLocked": false,
         "style": "pixel",

@@ -82,7 +82,7 @@ Scope { // Scope
                             horizontalCenter: parent.horizontalCenter
                         }
 
-                        implicitWidth: dockRow.implicitWidth + 5 * 2
+                        implicitWidth: dockRow.implicitWidth + 8 * 2
                         height: parent.height - Appearance.sizes.elevationMargin - Appearance.sizes.hyprlandGapsOut
 
                         StyledRectangularShadow {
@@ -97,7 +97,7 @@ Scope { // Scope
                             color: Appearance.colors.colLayer0
                             border.width: 1
                             border.color: Appearance.colors.colLayer0Border
-                            radius: Appearance.rounding.large
+                            radius: Appearance.rounding.full
                         }
 
                         RowLayout {
@@ -105,37 +105,49 @@ Scope { // Scope
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
                             anchors.horizontalCenter: parent.horizontalCenter
-                            spacing: 3
-                            property real padding: 5
+                            spacing: 6
+                            property real padding: 6
 
-                            VerticalButtonGroup {
-                                Layout.topMargin: Appearance.sizes.hyprlandGapsOut // why does this work
-                                GroupButton {
-                                    // Pin button
-                                    baseWidth: 35
-                                    baseHeight: 35
-                                    clickedWidth: baseWidth
-                                    clickedHeight: baseHeight + 20
-                                    buttonRadius: Appearance.rounding.normal
-                                    toggled: root.pinned
-                                    onClicked: root.pinned = !root.pinned
-                                    contentItem: MaterialSymbol {
-                                        text: "keep"
-                                        horizontalAlignment: Text.AlignHCenter
-                                        iconSize: Appearance.font.pixelSize.larger
-                                        color: root.pinned ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer0
-                                    }
+                            RippleButton {
+                                id: pinButton
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.leftMargin: 2
+                                Layout.rightMargin: 4
+                                implicitWidth: 38
+                                implicitHeight: 38
+                                buttonRadius: Appearance.rounding.full
+                                toggled: root.pinned
+                                colBackground: Appearance.colors.colSecondaryContainer
+                                colBackgroundHover: Appearance.colors.colSecondaryContainerHover
+                                colBackgroundToggled: Appearance.colors.colPrimary
+                                colBackgroundToggledHover: Appearance.colors.colPrimaryHover
+                                onClicked: root.pinned = !root.pinned
+                                contentItem: MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: "keep"
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    iconSize: Appearance.font.pixelSize.larger
+                                    color: root.pinned ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
                                 }
                             }
-                            DockSeparator {}
                             DockApps {
                                 id: dockApps
                                 buttonPadding: dockRow.padding
                             }
-                            DockSeparator {}
-                            DockButton {
+                            RippleButton {
                                 id: dockAppDrawerButton
-                                Layout.fillHeight: true
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.leftMargin: 4
+                                Layout.rightMargin: 2
+                                implicitWidth: 38
+                                implicitHeight: 38
+                                buttonRadius: Appearance.rounding.full
+                                toggled: GlobalStates.appDrawerOpen
+                                colBackground: Appearance.colors.colSecondaryContainer
+                                colBackgroundHover: Appearance.colors.colSecondaryContainerHover
+                                colBackgroundToggled: Appearance.colors.colPrimary
+                                colBackgroundToggledHover: Appearance.colors.colPrimaryHover
                                 property real lastCloseTime: 0
 
                                 Connections {
@@ -167,14 +179,14 @@ Scope { // Scope
                                     }
                                     GlobalStates.appDrawerOpen = !GlobalStates.appDrawerOpen;
                                 }
-                                topInset: Appearance.sizes.hyprlandGapsOut + dockRow.padding
-                                bottomInset: Appearance.sizes.hyprlandGapsOut + dockRow.padding
+
                                 contentItem: MaterialSymbol {
-                                    anchors.fill: parent
+                                    anchors.centerIn: parent
                                     horizontalAlignment: Text.AlignHCenter
-                                    font.pixelSize: parent.width / 2
+                                    verticalAlignment: Text.AlignVCenter
+                                    iconSize: Appearance.font.pixelSize.larger
                                     text: "apps"
-                                    color: Appearance.colors.colOnLayer0
+                                    color: GlobalStates.appDrawerOpen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
                                 }
                             }
                         }

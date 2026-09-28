@@ -82,6 +82,16 @@ DockButton {
         }
     }
 
+    readonly property bool isHovered: (appListRoot?.lastHoveredButton === root && appListRoot?.buttonHovered) || root.hovered
+    property real hoverScale: root.isHovered ? 1.12 : 1.0
+    Behavior on hoverScale {
+        NumberAnimation {
+            duration: Appearance.animation.elementMoveFast.duration
+            easing.type: Easing.OutBack
+            easing.overshoot: 1.4
+        }
+    }
+
     // Drag overlay for pinned non-separator items
     Loader {
         anchors.fill: parent
@@ -90,10 +100,22 @@ DockButton {
         sourceComponent: MouseArea {
             id: dragOverlay
             anchors.fill: parent
+            hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             preventStealing: true
             property real pressX: 0
             property bool dragActive: false
+
+            onEntered: {
+                appListRoot.lastHoveredButton = root;
+                appListRoot.buttonHovered = true;
+                lastFocused = appToplevel.toplevels.length - 1;
+            }
+            onExited: {
+                if (appListRoot.lastHoveredButton === root) {
+                    appListRoot.buttonHovered = false;
+                }
+            }
 
             onPressed: (event) => {
                 if (event.button === Qt.RightButton) {
@@ -193,28 +215,33 @@ DockButton {
     contentItem: Loader {
         active: !isSeparator
         sourceComponent: Item {
-            anchors.centerIn: parent
+            anchors.fill: parent
 
             Loader {
                 id: iconImageLoader
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    verticalCenter: parent.verticalCenter
-                }
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: (appToplevel.toplevels.length > 0) ? -3 : 0
+                width: root.iconSize
+                height: root.iconSize
                 active: !root.isSeparator
-                scale: launchAnims.scale
+                scale: root.hoverScale * launchAnims.scale
                 rotation: launchAnims.rot
                 transformOrigin: Item.Center
+                z: 1
                 sourceComponent: IconImage {
                     source: Quickshell.iconPath(AppSearch.guessIcon(appToplevel.appId), "image-missing")
                     implicitSize: root.iconSize
+                }
+
+                Behavior on anchors.verticalCenterOffset {
+                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                 }
             }
 
             Loader {
                 active: Config.options.dock.monochromeIcons
                 anchors.fill: iconImageLoader
+                z: 1
                 sourceComponent: Item {
                     Desaturate {
                         id: desaturatedIcon
@@ -233,9 +260,10 @@ DockButton {
 
             RowLayout {
                 spacing: 3
+                z: 2
                 anchors {
                     top: iconImageLoader.bottom
-                    topMargin: 2
+                    topMargin: 4
                     horizontalCenter: parent.horizontalCenter
                 }
                 Repeater {
@@ -243,10 +271,20 @@ DockButton {
                     delegate: Rectangle {
                         required property int index
                         radius: Appearance.rounding.full
-                        implicitWidth: (appToplevel.toplevels.length <= 3) ?
-                            root.countDotWidth : root.countDotHeight // Circles when too many
+                        implicitWidth: (root.appIsActive && (index === 0 || appToplevel.toplevels.length === 1)) ?
+                            (root.countDotWidth + 4) : ((appToplevel.toplevels.length <= 3) ? root.countDotWidth : root.countDotHeight)
                         implicitHeight: root.countDotHeight
-                        color: appIsActive ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.4)
+                        color: root.appIsActive ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.4)
+
+                        Behavior on implicitWidth {
+                            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                        }
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Appearance.animation.elementMoveFast.duration
+                            }
+                        }
                     }
                 }
             }

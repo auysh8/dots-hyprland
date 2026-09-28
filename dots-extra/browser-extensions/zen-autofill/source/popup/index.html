@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Zen AutoFill</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Zen AutoFill</h1>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-target="fill-tab">AutoFill</button>
+      <button class="tab-btn" data-target="settings-tab">Settings</button>
+    </div>
+
+    <div id="fill-tab" class="tab-content active">
+      <p class="desc">Click the button below to analyze the current page and fill out forms using your resume.</p>
+      <button id="btn-autofill" class="primary-btn">Auto-Fill Form</button>
+      <div id="status-message" class="status"></div>
+    </div>
+
+    <div id="settings-tab" class="tab-content">
+      <div class="form-group">
+        <label for="api-endpoint">Local API Endpoint</label>
+        <input type="text" id="api-endpoint" value="http://127.0.0.1:8765/chat">
+        <small>The URL of your local Gemini server (e.g., from your hyprland dots).</small>
+      </div>
+      
+      <div class="form-group">
+        <label for="resume-text">Your Resume (Plain Text)</label>
+        <textarea id="resume-text" rows="10" placeholder="Paste your resume details here..."></textarea>
+      </div>
+      
+      <button id="btn-save-settings" class="secondary-btn">Save Settings</button>
+      <div id="settings-status" class="status"></div>
+    </div>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>

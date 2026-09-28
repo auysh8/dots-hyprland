@@ -18,37 +18,7 @@ import qs.services.ai
 Singleton {
     id: root
 
-    Process {
-        id: geminiServerProcess
-        running: true
-        command: [
-            Quickshell.shellPath("../scripts/venv/bin/python3").replace("file://", ""),
-            "-u",
-            Quickshell.shellPath("../scripts/gemini_server.py").replace("file://", "")
-        ]
-        
-        stdout: SplitParser {
-            onRead: data => console.log("[Gemini Server] " + data.trim())
-        }
-        stderr: SplitParser {
-            onRead: data => console.log("[Gemini Server ERROR] " + data.trim())
-        }
-
-        onExited: (exitCode, exitStatus) => {
-            console.log("[Gemini Server] Process exited (" + exitCode + "). Scheduling restart...");
-            geminiRestartTimer.restart();
-        }
-    }
-
-    Timer {
-        id: geminiRestartTimer
-        interval: 1000
-        repeat: false
-        onTriggered: {
-            geminiServerProcess.running = true;
-        }
-    }
-
+    // Gemini server is managed by systemd user service: gemini-server.service
     property Component aiMessageComponent: AiMessageData {}
     property Component aiModelComponent: AiModel {}
     property Component geminiApiStrategy: GeminiApiStrategy {}
