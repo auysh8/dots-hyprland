@@ -15,6 +15,7 @@ ProgressBar {
     property real valueBarGap: 4
     property color highlightColor: Appearance?.colors.colPrimary ?? "#685496"
     property color trackColor: Appearance?.m3colors.m3secondaryContainer ?? "#F1D3F9"
+    property bool showStopPoint: false
     property bool wavy: false // If true, the progress bar will have a wavy fill effect
     property bool animateWave: true
     property real waveAmplitudeMultiplier: wavy ? 0.5 : 0
@@ -80,13 +81,14 @@ ProgressBar {
         
         Rectangle { // Right remaining part fill
             anchors.right: parent.right
-            width: (1 - root.visualPosition) * parent.width - valueBarGap
+            width: root.showStopPoint ? Math.max(0, (1 - root.visualPosition) * parent.width - valueBarGap) : Math.max(0, (1 - root.visualPosition) * parent.width)
             height: parent.height
             radius: height / 2
             color: root.trackColor
         }
         
         Rectangle { // Stop point
+            visible: root.showStopPoint
             anchors.right: parent.right
             width: valueBarGap
             height: valueBarGap

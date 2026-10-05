@@ -73,10 +73,9 @@ Item {
                                 color: itemArea.containsMouse ? Appearance.colors.colLayer2Hover : "transparent"
                             }
 
-                            Text {
+                            StyledText {
                                 anchors.centerIn: parent
                                 text: modelData.text || ""
-                                font.family: Appearance.font.family.main
                                 color: Appearance.m3colors.m3onSurface
                             }
 

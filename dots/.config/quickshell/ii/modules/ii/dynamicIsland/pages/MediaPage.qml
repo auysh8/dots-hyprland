@@ -21,34 +21,7 @@ Item {
 
     // Player switching
     readonly property var availablePlayers: MprisController.players
-    property MprisPlayer selectedPlayer: null
-    readonly property MprisPlayer spotifyPlayer: {
-        for (let i = 0; i < availablePlayers.length; ++i) {
-            const p = availablePlayers[i]
-            const id = (p?.identity || "").toLowerCase()
-            if (id.includes("spotify")) return p
-        }
-        return null
-    }
-    readonly property MprisPlayer activePlayer: {
-        if (selectedPlayer && availablePlayers.indexOf(selectedPlayer) >= 0) return selectedPlayer
-        if (spotifyPlayer && spotifyPlayer.isPlaying) return spotifyPlayer
-
-        let primary = MprisController.activePlayer;
-        if (primary && (!primary.trackArtUrl || primary.trackArtUrl.length === 0)) {
-            for (let i = 0; i < availablePlayers.length; ++i) {
-                let p = availablePlayers[i];
-                if (p && p.trackArtUrl && p.trackArtUrl.length > 0) {
-                    let t1 = (primary.trackTitle || "").toLowerCase();
-                    let t2 = (p.trackTitle || "").toLowerCase();
-                    if (t1.length > 0 && (t1.includes(t2) || t2.includes(t1) || p.isPlaying)) {
-                        return p;
-                    }
-                }
-            }
-        }
-        return primary ? primary : spotifyPlayer
-    }
+    readonly property MprisPlayer activePlayer: MprisController.activePlayer
     property bool showPlayerPicker: false
 
     function splitTrackMeta(rawTitle, rawArtist) {
@@ -123,15 +96,21 @@ Item {
 
     // Interpolated Position Logic
     property real currentPosition: 0
+    property real lastObservedRawPosition: 0
+    property real lastRawPositionChangeTime: 0
     readonly property string activeTrackTitle: activePlayer?.trackTitle ?? ""
     
     onActiveTrackTitleChanged: {
         root.currentPosition = timelinePlayer ? timelinePlayer.position : 0
+        root.lastObservedRawPosition = root.currentPosition
+        root.lastRawPositionChangeTime = Date.now()
     }
 
     onTimelinePlayerChanged: {
         if (timelinePlayer) {
             root.currentPosition = timelinePlayer.position
+            root.lastObservedRawPosition = root.currentPosition
+            root.lastRawPositionChangeTime = Date.now()
         }
     }
 
@@ -139,24 +118,31 @@ Item {
         target: timelinePlayer || null
         ignoreUnknownSignals: true
         function onPositionChanged() {
-            var diff = Math.abs(root.currentPosition - timelinePlayer.position)
-            if (diff > 1.5 || !(timelinePlayer && timelinePlayer.isPlaying)) {
+            if (timelinePlayer) {
                 root.currentPosition = timelinePlayer.position
+                root.lastObservedRawPosition = timelinePlayer.position
+                root.lastRawPositionChangeTime = Date.now()
             }
         }
         function onPlaybackStateChanged() {
             if (timelinePlayer) {
                 root.currentPosition = timelinePlayer.position
+                root.lastObservedRawPosition = timelinePlayer.position
+                root.lastRawPositionChangeTime = Date.now()
             }
         }
         function onTrackTitleChanged() {
             if (timelinePlayer) {
                 root.currentPosition = timelinePlayer.position
+                root.lastObservedRawPosition = timelinePlayer.position
+                root.lastRawPositionChangeTime = Date.now()
             }
         }
         function onMetadataChanged() {
             if (timelinePlayer) {
                 root.currentPosition = timelinePlayer.position
+                root.lastObservedRawPosition = timelinePlayer.position
+                root.lastRawPositionChangeTime = Date.now()
             }
         }
     }
@@ -167,14 +153,30 @@ Item {
         repeat: true
         property int tickCount: 0
         onTriggered: {
-            root.currentPosition += 0.02
-            tickCount++
+            let now = Date.now();
+            let rawPos = timelinePlayer ? timelinePlayer.position : 0;
+            if (Math.abs(rawPos - root.lastObservedRawPosition) >= 0.05) {
+                root.lastObservedRawPosition = rawPos;
+                root.lastRawPositionChangeTime = now;
+            }
+
+            // Only advance synthetic position if the timeline was observed moving within the last 3.5s
+            // (prevents ghost/stuck player timers from running forever when player is frozen)
+            let isAdvancing = (now - root.lastRawPositionChangeTime) < 3500;
+            if (isAdvancing) {
+                let dur = timelinePlayer?.length || activePlayer?.length || 0;
+                if (dur <= 0 || root.currentPosition < dur) {
+                    root.currentPosition += 0.02;
+                }
+            }
+
+            tickCount++;
             if (tickCount >= 50) {
-                tickCount = 0
+                tickCount = 0;
                 if (timelinePlayer) {
-                    timelinePlayer.positionChanged()
-                    if (Math.abs(root.currentPosition - timelinePlayer.position) > 1.0) {
-                        root.currentPosition = timelinePlayer.position
+                    let diff = Math.abs(root.currentPosition - timelinePlayer.position);
+                    if (diff > 0.5) {
+                        root.currentPosition = timelinePlayer.position;
                     }
                 }
             }
@@ -250,15 +252,7 @@ Item {
                         }
                     }
                 }
-
-                    Rectangle {
-                        anchors.fill: albumArtContainer
-                        radius: 16
-                        color: "transparent"
-                        border.width: 1
-                        border.color: ColorUtils.applyAlpha(root.contentColor, 0.15)
-                    }
-                }
+            }
 
             // Title + Artist + Source Badge
             ColumnLayout {
@@ -360,11 +354,23 @@ Item {
                             
                             transformOrigin: Item.TopRight
 
-                            background: Rectangle {
-                                radius: 12
-                                color: ColorUtils.mix(root.backgroundColor, "#1A1A1A", 0.8)
-                                border.color: ColorUtils.applyAlpha(root.contentColor, 0.25)
-                                border.width: 1
+                            background: Item {
+                                StyledRectangularShadow {
+                                    target: popupBgRect
+                                }
+
+                                Rectangle {
+                                    id: popupBgRect
+                                    anchors.fill: parent
+                                    radius: 12
+                                    color: {
+                                        let surfaceColor = (Appearance && Appearance.m3colors && Appearance.m3colors.m3surfaceContainerHigh) ? Appearance.m3colors.m3surfaceContainerHigh : "#252525";
+                                        let base = ColorUtils.mix(root.backgroundColor, surfaceColor, 0.35);
+                                        return ColorUtils.applyAlpha(base, 1.0);
+                                    }
+                                    border.width: 1
+                                    border.color: ColorUtils.applyAlpha(root.contentColor, 0.15)
+                                }
                             }
 
                             contentItem: Column {
@@ -384,7 +390,7 @@ Item {
                                         colRipple: root.contentColor
 
                                         onClicked: {
-                                            root.selectedPlayer = modelData
+                                            MprisController.setActivePlayer(modelData)
                                             playerPickerPopup.close()
                                         }
 
@@ -469,11 +475,11 @@ Item {
                         anchors.fill: parent
                         progress: {
                             const dur = timelinePlayer?.length || activePlayer?.length || 0;
-                            if (dur <= 0) return 0;
+                            if (dur <= 0) return (isPlaying ? 0.30 : 0);
                             return Math.min(1.0, Math.max(0.0, root.currentPosition / dur));
                         }
                         waveColor: root.pillColor
-                        trackColor: ColorUtils.applyAlpha(root.contentColor, 0.25)
+                        trackColor: ColorUtils.applyAlpha(Appearance.colors.colOnSurface, 0.20)
                         isPlaying: (timelinePlayer && timelinePlayer.isPlaying) || (activePlayer && activePlayer.isPlaying)
                         waveAmplitude: 5.0
                         waveFrequency: 0.12
@@ -499,7 +505,7 @@ Item {
                             ? StyledSlider.Configuration.Sleek
                             : ((timelinePlayer && timelinePlayer.isPlaying) ? StyledSlider.Configuration.Wavy : StyledSlider.Configuration.Sleek)
                         highlightColor: root.pillColor
-                        trackColor: ColorUtils.applyAlpha(root.contentColor, 0.25)
+                        trackColor: ColorUtils.applyAlpha(Appearance.colors.colOnSurface, 0.20)
                         handleColor: root.pillColor
                         value: {
                             const dur = timelinePlayer?.length || activePlayer?.length || 0;
@@ -541,19 +547,46 @@ Item {
                 }
             }
 
-            // Right Side: Tactile ButtonGroup for Play/Pause and Next
+            // Right Side: Tactile ButtonGroup for Previous, Play/Pause, and Next
             ButtonGroup {
                 id: mediaInlineControls
                 Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 120
-                width: 120
-                spacing: 6
+                implicitWidth: 142
+                width: 142
+                spacing: 5
+
+                // Previous Track Button
+                GroupButton {
+                    id: prevBtn
+                    Layout.fillWidth: true
+                    baseWidth: 36
+                    baseHeight: 38
+                    clickedWidth: baseWidth + 8
+                    buttonRadius: 19
+                    buttonRadiusPressed: 13
+                    bounce: true
+
+                    colBackground: ColorUtils.applyAlpha(root.contentColor, 0.12)
+                    colBackgroundHover: ColorUtils.applyAlpha(root.contentColor, 0.22)
+                    colBackgroundActive: ColorUtils.applyAlpha(root.contentColor, 0.32)
+
+                    onClicked: activePlayer?.previous()
+
+                    contentItem: MaterialSymbol {
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: "skip_previous"
+                        iconSize: 20
+                        fill: 1
+                        color: root.contentColor
+                    }
+                }
 
                 // Play / Pause Button
                 GroupButton {
                     id: playBtn
                     Layout.fillWidth: true
-                    baseWidth: 70
+                    baseWidth: 60
                     baseHeight: 38
                     clickedWidth: baseWidth + 10
                     buttonRadius: 19
@@ -580,7 +613,7 @@ Item {
                 GroupButton {
                     id: nextBtn
                     Layout.fillWidth: true
-                    baseWidth: 44
+                    baseWidth: 36
                     baseHeight: 38
                     clickedWidth: baseWidth + 8
                     buttonRadius: 19

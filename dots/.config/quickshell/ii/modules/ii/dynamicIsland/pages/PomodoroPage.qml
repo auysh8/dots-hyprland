@@ -19,10 +19,10 @@ Item {
     readonly property bool isRunning: TimerService.pomodoroRunning
 
     // M3 Color Pairs (Tonal Container + OnContainer)
-    readonly property color containerColor: isBreak ? Appearance.colors.colSecondaryContainer : Appearance.colors.colErrorContainer
-    readonly property color onContainerColor: isBreak ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnErrorContainer
-    readonly property color accentColor: isBreak ? Appearance.colors.colSecondary : Appearance.colors.colError
-    readonly property color onAccentColor: isBreak ? Appearance.colors.colOnSecondary : Appearance.colors.colOnError
+    readonly property color containerColor: isBreak ? Appearance.colors.colSecondaryContainer : Appearance.colors.colTertiaryContainer
+    readonly property color contentColor: isBreak ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnTertiaryContainer
+    readonly property color accentColor: isBreak ? Appearance.colors.colSecondary : Appearance.colors.colTertiary
+    readonly property color accentContentColor: isBreak ? Appearance.colors.colOnSecondary : Appearance.colors.colOnTertiary
 
     // Constants
     readonly property int focusDuration: 25 * 60
@@ -51,7 +51,7 @@ Item {
         anchors.rightMargin: 12
         spacing: 12
 
-        // 1. Left Side: Material Shape Hero Container (Clover4Leaf)
+        // 1. Left Side: Material Shape Hero Container (Flower for Focus, Cookie for Break, Sunny when Running)
         Item {
             id: heroContainer
             Layout.preferredWidth: 78
@@ -67,7 +67,7 @@ Item {
                 color: pomodoroPageRoot.containerColor
                 shape: pomodoroPageRoot.isRunning
                     ? MaterialShape.Shape.Sunny
-                    : (pomodoroPageRoot.isBreak ? MaterialShape.Shape.Cookie4Sided : MaterialShape.Shape.Clover4Leaf)
+                    : (pomodoroPageRoot.isBreak ? MaterialShape.Shape.Cookie4Sided : MaterialShape.Shape.Flower)
                 animation: NumberAnimation {
                     duration: 250
                     easing.type: Easing.OutCubic
@@ -84,7 +84,7 @@ Item {
                 text: pomodoroPageRoot.isBreak ? "coffee" : "local_fire_department"
                 iconSize: 30
                 fill: 1
-                color: pomodoroPageRoot.isBreak ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnErrorContainer
+                color: pomodoroPageRoot.accentColor
             }
         }
 
@@ -133,7 +133,7 @@ Item {
                             text: pomodoroPageRoot.isBreak ? "free_breakfast" : "self_improvement"
                             iconSize: 15
                             fill: 1
-                            color: pomodoroPageRoot.isBreak ? Appearance.colors.colSecondary : Appearance.colors.colError
+                            color: pomodoroPageRoot.accentColor
                         }
 
                         StyledText {
@@ -174,9 +174,7 @@ Item {
                     buttonRadiusPressed: 11
                     bounce: true
 
-                    colBackground: pomodoroPageRoot.isRunning
-                        ? (pomodoroPageRoot.isBreak ? Appearance.colors.colSecondary : Appearance.colors.colError)
-                        : (pomodoroPageRoot.isBreak ? Appearance.colors.colSecondaryContainer : Appearance.colors.colErrorContainer)
+                    colBackground: pomodoroPageRoot.containerColor
                     colBackgroundHover: ColorUtils.mix(colBackground, Appearance.colors.colOnSurface, 0.88)
                     colBackgroundActive: ColorUtils.mix(colBackground, Appearance.colors.colOnSurface, 0.72)
 
@@ -191,9 +189,7 @@ Item {
                             text: pomodoroPageRoot.isRunning ? "pause" : "play_arrow"
                             iconSize: 17
                             fill: 1
-                            color: pomodoroPageRoot.isRunning
-                                ? (pomodoroPageRoot.isBreak ? Appearance.colors.colOnSecondary : Appearance.colors.colOnError)
-                                : (pomodoroPageRoot.isBreak ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnErrorContainer)
+                            color: pomodoroPageRoot.contentColor
                         }
 
                         StyledText {
@@ -201,14 +197,12 @@ Item {
                             text: pomodoroPageRoot.isRunning ? "Pause" : (TimerService.pomodoroSecondsLeft < pomodoroPageRoot.currentMaxDuration ? "Resume" : "Start")
                             font.pixelSize: 12
                             font.weight: Font.Bold
-                            color: pomodoroPageRoot.isRunning
-                                ? (pomodoroPageRoot.isBreak ? Appearance.colors.colOnSecondary : Appearance.colors.colOnError)
-                                : (pomodoroPageRoot.isBreak ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnErrorContainer)
+                            color: pomodoroPageRoot.contentColor
                         }
                     }
                 }
 
-                // Reset Button (Dynamic Tonal Container)
+                // Reset Button (Neutral Elevated Surface)
                 GroupButton {
                     id: resetBtn
                     Layout.fillWidth: true
@@ -219,9 +213,9 @@ Item {
                     buttonRadiusPressed: 11
                     bounce: true
 
-                    colBackground: pomodoroPageRoot.containerColor
-                    colBackgroundHover: ColorUtils.mix(pomodoroPageRoot.containerColor, Appearance.colors.colOnSurface, 0.88)
-                    colBackgroundActive: ColorUtils.mix(pomodoroPageRoot.containerColor, Appearance.colors.colOnSurface, 0.72)
+                    colBackground: Appearance.colors.colSurfaceContainerHigh
+                    colBackgroundHover: Appearance.colors.colSurfaceContainerHighest
+                    colBackgroundActive: ColorUtils.mix(Appearance.colors.colSurfaceContainerHigh, Appearance.colors.colOnSurface, 0.75)
 
                     onClicked: TimerService.resetPomodoro()
 
@@ -231,11 +225,11 @@ Item {
                         text: "restart_alt"
                         iconSize: 16
                         fill: 1
-                        color: Appearance.colors.colOnSurface
+                        color: Appearance.colors.colOnSurfaceVariant
                     }
                 }
 
-                // Skip / Advance Button (Dynamic Tonal Container)
+                // Skip / Advance Button (Neutral Elevated Surface)
                 GroupButton {
                     id: skipBtn
                     Layout.fillWidth: true
@@ -246,9 +240,9 @@ Item {
                     buttonRadiusPressed: 11
                     bounce: true
 
-                    colBackground: pomodoroPageRoot.containerColor
-                    colBackgroundHover: ColorUtils.mix(pomodoroPageRoot.containerColor, Appearance.colors.colOnSurface, 0.88)
-                    colBackgroundActive: ColorUtils.mix(pomodoroPageRoot.containerColor, Appearance.colors.colOnSurface, 0.72)
+                    colBackground: Appearance.colors.colSurfaceContainerHigh
+                    colBackgroundHover: Appearance.colors.colSurfaceContainerHighest
+                    colBackgroundActive: ColorUtils.mix(Appearance.colors.colSurfaceContainerHigh, Appearance.colors.colOnSurface, 0.75)
 
                     onClicked: {
                         Persistent.states.timer.pomodoro.isBreak = !Persistent.states.timer.pomodoro.isBreak;
@@ -262,7 +256,7 @@ Item {
                         text: "skip_next"
                         iconSize: 16
                         fill: 1
-                        color: Appearance.colors.colOnSurface
+                        color: Appearance.colors.colOnSurfaceVariant
                     }
                 }
             }

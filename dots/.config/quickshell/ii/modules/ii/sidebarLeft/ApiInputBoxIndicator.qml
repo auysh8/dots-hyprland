@@ -9,12 +9,32 @@ Item { // Model indicator
     property string icon: "api"
     property string text: ""
     property string tooltipText: ""
+    property bool clickable: false
+
+    signal clicked()
+
     implicitHeight: rowLayout.implicitHeight + 4 * 2
-    implicitWidth: rowLayout.implicitWidth + 4 * 2
+    implicitWidth: rowLayout.implicitWidth + 8 * 2
+
+    Rectangle {
+        id: bg
+        anchors.fill: parent
+        radius: Appearance.rounding.small
+        color: {
+            if (!root.clickable) return "transparent";
+            if (mouseArea.containsPress) return Appearance.colors.colLayer2Active ?? Appearance.m3colors.m3surfaceContainerHighest;
+            if (mouseArea.containsMouse) return Appearance.colors.colLayer2Hover ?? Appearance.m3colors.m3surfaceContainerHigh;
+            return "transparent";
+        }
+        Behavior on color {
+            ColorAnimation { duration: Appearance.animation.fast.duration; easing.type: Appearance.animation.fast.type }
+        }
+    }
 
     RowLayout {
         id: rowLayout
         anchors.centerIn: parent
+        spacing: 4
 
         MaterialSymbol {
             text: root.icon
@@ -30,17 +50,23 @@ Item { // Model indicator
         }
     }
 
-    Loader {
-        active: root.tooltipText?.length > 0
+    MouseArea {
+        id: mouseArea
         anchors.fill: parent
-        sourceComponent: MouseArea {
-            id: mouseArea
-            hoverEnabled: true
+        hoverEnabled: true
+        cursorShape: root.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: {
+            if (root.clickable) {
+                root.clicked();
+            }
+        }
 
-            StyledToolTip {
-                id: toolTip
+        Loader {
+            active: root.tooltipText && root.tooltipText.length > 0
+            anchors.fill: parent
+            sourceComponent: StyledToolTip {
                 extraVisibleCondition: false
-                alternativeVisibleCondition: mouseArea.containsMouse // Show tooltip when hovered
+                alternativeVisibleCondition: mouseArea.containsMouse
                 text: root.tooltipText
             }
         }

@@ -10,6 +10,13 @@ Item {
     // Atomic Popup State (Ensures all visual properties update on the exact same frame)
     property var currentPopup: null
     property var popupQueue: []
+    property bool busyMorphing: false
+
+    onBusyMorphingChanged: {
+        if (!busyMorphing && root.currentPopup === null && root.popupQueue.length > 0) {
+            root._advanceQueue();
+        }
+    }
 
     // Backward-compatible properties bound directly to currentPopup
     readonly property string popupType: currentPopup ? currentPopup.type : "neutral"
@@ -75,18 +82,26 @@ Item {
         // Interactive/Hardware categories that represent real-time state toggles
         var isInteractive = (safeCat === "microphone" || safeCat === "volume" || safeCat === "brightness" || safeCat === "keyboard");
 
+        // If satellite droplet is currently morphing, defer non-interactive passive popups (e.g. Now Playing)
+        if (root.busyMorphing && !isInteractive) {
+            var q = [...root.popupQueue];
+            if (q.length < 10) {
+                q.push(popupItem);
+                root.popupQueue = q;
+            }
+            return;
+        }
+
         // If idle, show immediately
         if (root.currentPopup === null) {
             root._displayPopup(popupItem);
-        } else if (isInteractive) {
-            // Interactive toggles (mic, volume, brightness, keys) MUST provide instant real-time feedback:
-            // 1. If currently showing the SAME interactive category, update it in-place and reset timer (no queue lag).
-            // 2. If currently showing a passive popup (like clipboard or download), immediately preempt it and push the passive one back into the queue.
+        } else if (isInteractive || safeCat === "media") {
+            // Interactive toggles and media track changes: update in-place immediately without queue lag
             if (root.currentPopup.category === safeCat) {
                 root._displayPopup(popupItem);
             } else {
                 var q = [...root.popupQueue];
-                // Purge any stale entries of this same interactive category from the queue
+                // Purge any stale entries of this same category from the queue
                 q = q.filter(item => item.category !== safeCat);
                 // Save current passive popup back to the queue so it isn't lost
                 q.unshift(root.currentPopup);
@@ -100,9 +115,10 @@ Item {
             root.popupQueue = q;
             root._displayPopup(popupItem);
         } else {
-            // Passive informational popup: queue if busy
+            // Passive informational popup: deduplicate so we never queue multiple obsolete entries of the same category
             var q = [...root.popupQueue];
-            if (q.length < 10) {
+            q = q.filter(item => item.category !== safeCat);
+            if (q.length < 5) {
                 q.push(popupItem);
                 root.popupQueue = q;
             }
@@ -126,6 +142,9 @@ Item {
     }
 
     function _advanceQueue() {
+        if (root.busyMorphing) {
+            return;
+        }
         if (root.popupQueue.length > 0) {
             var q = [...root.popupQueue];
             var nextItem = q.shift();
@@ -153,19 +172,30 @@ Item {
     }
 
 // -------------------------------------------------------------------------
-// Media Watcher (Now Playing Popup)
+// Media Watcher (Now Playing Popup with Debouncing)
 // -------------------------------------------------------------------------
 property string lastTrackTitle: ""
+
+Timer {
+    id: mediaDebounceTimer
+    interval: 350
+    repeat: false
+    running: false
+    onTriggered: {
+        var track = MprisController.activeTrack;
+        var newTitle = track ? (track.title || "") : "";
+        var newArtist = track ? (track.artist || "") : "";
+        if (newTitle !== "" && newTitle !== root.lastTrackTitle) {
+            root.lastTrackTitle = newTitle;
+            root.showPopup("neutral", newTitle, newArtist || "", "media", "playing");
+        }
+    }
+}
+
 Connections {
     target: MprisController
     function onTrackChanged() {
-        var newTitle = MprisController.activeTrack.title;
-        var newArtist = MprisController.activeTrack.artist;
-        if (newTitle !== "" && newTitle !== root.lastTrackTitle) {
-            root.lastTrackTitle = newTitle;
-            let msg = newTitle + (newArtist ? " • " + newArtist : "");
-            root.showPopup("neutral", "Now Playing", msg, "media", "playing");
-        }
+        mediaDebounceTimer.restart();
     }
 }
 

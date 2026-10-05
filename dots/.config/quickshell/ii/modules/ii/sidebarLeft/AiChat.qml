@@ -19,6 +19,7 @@ Item {
 
     property var suggestionQuery: ""
     property var suggestionList: []
+    property bool showModelSelector: false
 
     onFocusChanged: focus => {
         if (focus) {
@@ -786,7 +787,12 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     // Model indicator
                     icon: "api"
                     text: Ai.getModel().name
-                    tooltipText: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.getModel().name).arg(root.commandPrefix)
+                    tooltipText: Translation.tr("Current model: %1\nClick to switch model, or set with %2model MODEL").arg(Ai.getModel().name).arg(root.commandPrefix)
+                    clickable: true
+                    onClicked: {
+                        Ai.fetchWebModels();
+                        root.showModelSelector = true;
+                    }
                 }
 
                 ApiInputBoxIndicator {
@@ -824,6 +830,33 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: root.showModelSelector
+        visible: root.showModelSelector
+        z: 9999
+        sourceComponent: SelectionDialog {
+            id: modelSelectorDialog
+            titleText: Translation.tr("Select AI Model")
+            items: Ai.modelList.map(id => {
+                const m = Ai.models[id];
+                return m ? m.name : id;
+            })
+            defaultChoice: Ai.getModel().name
+            onCanceled: () => {
+                root.showModelSelector = false;
+            }
+            onSelected: (result) => {
+                root.showModelSelector = false;
+                if (!result || result.length === 0) return;
+                const chosenIndex = items.indexOf(result);
+                if (chosenIndex !== -1) {
+                    Ai.setModel(Ai.modelList[chosenIndex]);
                 }
             }
         }

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
 import "modules/common" as Common
+import qs.modules.common.widgets
 
 Scope {
     id: root
@@ -88,9 +89,8 @@ Scope {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: root.displayState === "indicator" ? -root.textOffset : 0
                     Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 300 } }
-                    Text {
+                    StyledText {
                         visible: root.displayState === "popup"
-                        renderType: Text.NativeRendering
                         font.family: Common.Appearance.font.family.title
                         font.pointSize: root.isBottomPopup ? 19 : 14
                         font.bold: !root.isBottomPopup
@@ -102,9 +102,8 @@ Scope {
                         opacity: visible ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 200 } }
                     }
-                    Text {
+                    StyledText {
                         id: messageText
-                        renderType: Text.NativeRendering
                         font.family: Common.Appearance.font.family.main
                         font.pointSize: {
                             if (root.displayState === "indicator") return 16

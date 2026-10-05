@@ -130,7 +130,7 @@ Singleton {
         property color colOnLayer0: (_trigger, m3colors.m3onSurface)
         property color colLayer0Hover: ColorUtils.transparentize(ColorUtils.mix(colLayer0, colOnLayer0, 0.9, root.contentTransparency))
         property color colLayer0Active: ColorUtils.transparentize(ColorUtils.mix(colLayer0, colOnLayer0, 0.8, root.contentTransparency))
-        property color colLayer0Border: ColorUtils.transparentize(m3colors.m3outlineVariant, 0.5)
+        property color colLayer0Border: (Config.options?.appearance?.borderless ?? true) ? "transparent" : ColorUtils.transparentize(m3colors.m3outlineVariant, 0.5)
 
         // Layer 1 - Surface Container (Cards, Groups within Panel)
         property color colLayer1Base: (_trigger, m3colors.m3surfaceContainer)
@@ -184,22 +184,29 @@ Singleton {
         property color colTertiary: (_trigger, m3colors.m3tertiary)
         property color colTertiaryHover: ColorUtils.mix(m3colors.m3tertiary, colLayer1Hover, 0.85)
         property color colTertiaryActive: ColorUtils.mix(m3colors.m3tertiary, colLayer1Active, 0.4)
-        property color colTertiaryContainer: (_trigger, m3colors.m3tertiaryContainer)
-        property color colTertiaryContainerHover: ColorUtils.mix(m3colors.m3tertiaryContainer, m3colors.m3onTertiaryContainer, 0.90)
-        property color colTertiaryContainerActive: ColorUtils.mix(m3colors.m3tertiaryContainer, colLayer1Active, 0.54)
+        property color colTertiaryContainer: {
+            _trigger;
+            const c = m3colors.m3tertiaryContainer;
+            if (m3colors.darkmode && Qt.color(c).hslLightness > 0.40) {
+                return ColorUtils.colorWithLightness(c, 0.25);
+            }
+            return c;
+        }
+        property color colTertiaryContainerHover: ColorUtils.mix(colors.colTertiaryContainer, colors.colOnTertiaryContainer, 0.90)
+        property color colTertiaryContainerActive: ColorUtils.mix(colors.colTertiaryContainer, colLayer1Active, 0.54)
         property color colOnTertiary: {
             _trigger;
             const c = m3colors.m3onTertiary;
-            if (Qt.color(c).hslLightness < 0.05) {
-                return ColorUtils.mix(c, m3colors.m3tertiaryContainer, 0.72);
+            if (m3colors.darkmode && Qt.color(c).hslLightness < 0.20) {
+                return m3colors.m3onTertiaryFixedVariant || m3colors.m3surface;
             }
             return c;
         }
         property color colOnTertiaryContainer: {
             _trigger;
             const c = m3colors.m3onTertiaryContainer;
-            if (Qt.color(c).hslLightness < 0.05) {
-                return ColorUtils.mix(c, m3colors.m3tertiaryContainer, 0.72);
+            if (m3colors.darkmode && Qt.color(c).hslLightness < 0.20) {
+                return m3colors.m3tertiaryFixed || m3colors.m3tertiary || colors.colOnSurface;
             }
             return c;
         }

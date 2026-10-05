@@ -337,10 +337,9 @@ Item {
                             Layout.alignment: Qt.AlignVCenter
                         }
 
-                        Text {
+                        StyledText {
                             text: root.weatherSource.locationName || qsTr("Weather")
                             color: root.headerInk
-                            font.family: Appearance.font.family.main
                             font.pixelSize: 18
                             font.bold: true
                             elide: Text.ElideRight
@@ -406,7 +405,7 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                     }
 
-                    Text {
+                    StyledText {
                         text: updatedText()
                         color: root.weatherSource.status === "stale" || root.weatherSource.status === "error"
                                ? root.headerErrorInk : root.headerInk
@@ -450,11 +449,10 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 8
 
-                        Text {
+                        StyledText {
                             width: parent.width
                             text: root.weatherSource.currentWeatherText || qsTr("Unknown")
                             color: Appearance.colors.colOnImage ?? "#ffffff"
-                            font.family: Appearance.font.family.main
                             font.pixelSize: 24
                             font.bold: true
                             horizontalAlignment: Text.AlignHCenter
@@ -467,7 +465,7 @@ Item {
                             width: tempText.implicitWidth + weatherHeroIcon.width + 8
                             height: Math.max(tempText.implicitHeight, weatherHeroIcon.height + 12)
 
-                            Text {
+                            StyledText {
                                 id: tempText
                                 anchors.left: parent.left
                                 anchors.bottom: parent.bottom
@@ -492,21 +490,19 @@ Item {
                             }
                         }
 
-                        Text {
+                        StyledText {
                             width: parent.width
                             text: qsTr("Feels like: ") + fmtTemp(root.weatherSource.currentFeelsLikeC)
                             color: Appearance.colors.colOnImage ?? "#ffffff"
-                            font.family: Appearance.font.family.main
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
                         }
 
-                        Text {
+                        StyledText {
                             width: parent.width
                             text: qsTr("High ") + fmtTemp(today().tempMaxC || today().temperatureMaxC) + qsTr(" · Low ") + fmtTemp(today().tempMinC || today().temperatureMinC)
                             color: Appearance.colors.colOnImageMuted ?? Qt.rgba(1, 1, 1, 0.85)
-                            font.family: Appearance.font.family.main
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight

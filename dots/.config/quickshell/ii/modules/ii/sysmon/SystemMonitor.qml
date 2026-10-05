@@ -161,7 +161,7 @@ FocusScope {
         anchors.fill: parent
         radius: root.isAppMode ? (Appearance.rounding.windowRounding - 8) : root.cornerRadius
         color: root.isAppMode ? Appearance.m3colors.m3surfaceContainerLow : root.backgroundColor
-        border.width: root.isAppMode ? 0 : 1
+        border.width: (Config.options?.appearance?.borderless ?? true) ? 0 : (root.isAppMode ? 0 : 1)
         border.color: Appearance.colors.colLayer0Border        
         MouseArea {
             anchors.fill: parent

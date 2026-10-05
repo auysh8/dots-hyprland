@@ -1,5 +1,5 @@
 [Unit]
-Description=Local Gemini Server for Quickshell & Zen AutoFill
+Description=Local Gemini Server for Quickshell & Chrome AutoFill
 After=network.target
 PartOf=hyprland-session.target
 

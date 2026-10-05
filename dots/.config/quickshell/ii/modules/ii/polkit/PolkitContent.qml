@@ -63,7 +63,7 @@ Item {
         radius: 28
         color: "#1c1b22"
         border.color: Qt.rgba(1, 1, 1, 0.08)
-        border.width: 1
+        border.width: (Config.options?.appearance?.borderless ?? true) ? 0 : 1
 
         opacity: root.animateIn ? 1 : 0
         scale: root.animateIn ? 1 : 0.85
@@ -107,19 +107,19 @@ Item {
                 Behavior on scale { NumberAnimation { duration: 450; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
             }
 
-            Text {
+            StyledText {
                 text: Translation.tr("Authentication")
                 font.pixelSize: 24
                 font.weight: Font.Normal
-                color: "#e6e1e5"
+                color: Appearance.colors.colOnSurface ?? "#e6e1e5"
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
             }
 
-            Text {
+            StyledText {
                 text: PolkitService.cleanMessage
                 font.pixelSize: 14
-                color: "#c9c5d0"
+                color: Appearance.colors.colOnSurfaceVariant ?? "#c9c5d0"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignLeft
@@ -145,9 +145,9 @@ Item {
                     anchors.leftMargin: 20
                     anchors.rightMargin: 20
 
-                    Text {
+                    StyledText {
                         text: PolkitService.cleanPrompt || "Enter password..."
-                        color: Qt.rgba(1, 1, 1, 0.38)
+                        color: Appearance.colors.colOutlineVariant ?? Qt.rgba(1, 1, 1, 0.38)
                         visible: !inputField.text && !inputField.activeFocus
                         font.pixelSize: 16
                         anchors.verticalCenter: parent.verticalCenter
@@ -331,7 +331,7 @@ Item {
                     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
                     Behavior on color { ColorAnimation { duration: 120 } }
 
-                    Text {
+                    StyledText {
                         anchors.centerIn: parent
                         text: Translation.tr("Cancel")
                         color: Appearance.colors.colSecondary
@@ -362,10 +362,10 @@ Item {
                     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
                     Behavior on opacity { NumberAnimation { duration: 120 } }
 
-                    Text {
+                    StyledText {
                         anchors.centerIn: parent
                         text: Translation.tr("OK")
-                        color: "#1c1b22"
+                        color: Appearance.m3colors.m3onSecondary ?? "#1c1b22"
                         font.pixelSize: 14
                         font.weight: Font.Medium
                     }

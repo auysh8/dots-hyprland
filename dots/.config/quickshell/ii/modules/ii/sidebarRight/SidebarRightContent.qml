@@ -66,7 +66,7 @@ Item {
         implicitHeight: parent.height - Appearance.sizes.hyprlandGapsOut * 2
         implicitWidth: sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
         color: Appearance.colors.colLayer0
-        border.width: 1
+        border.width: (Config.options?.appearance?.borderless ?? true) ? 0 : 1
         border.color: Appearance.colors.colLayer0Border
         radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
@@ -293,7 +293,7 @@ Item {
             }
             height: 40
             color: Appearance.colors.colLayer2
-            border.width: 1
+            border.width: (Config.options?.appearance?.borderless ?? true) ? 0 : 1
             border.color: Appearance.colors.colLayer0Border
             implicitWidth: uptimeRow.implicitWidth + 20
 

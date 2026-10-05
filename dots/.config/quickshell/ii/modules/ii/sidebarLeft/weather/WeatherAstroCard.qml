@@ -305,13 +305,12 @@ WeatherInsightCard {
             }
         }
 
-        Text {
+        StyledText {
             id: headerLabel
             height: cardHeader.height
             verticalAlignment: Text.AlignVCenter
             text: root.moon ? qsTr("Moon") : qsTr("Sun")
             color: root.titleInk
-            font.family: Appearance.font.family.main
             font.pixelSize: 16
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter
@@ -421,27 +420,25 @@ WeatherInsightCard {
         z: 4
     }
 
-    Text {
+    StyledText {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.leftMargin: 18
         anchors.bottomMargin: root.moon ? 42 : 40
         text: root.riseText
         color: root.cardInk
-        font.family: Appearance.font.family.main
         font.pixelSize: Math.round(root.width * 0.095)
         font.bold: true
         z: 3
     }
 
-    Text {
+    StyledText {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.rightMargin: 18
         anchors.bottomMargin: root.moon ? 42 : 40
         text: root.setText
         color: root.cardInk
-        font.family: Appearance.font.family.main
         font.pixelSize: Math.round(root.width * 0.095)
         font.bold: true
         z: 3
@@ -542,11 +539,10 @@ WeatherInsightCard {
             }
         }
 
-        Text {
+        StyledText {
             anchors.verticalCenter: parent.verticalCenter
             text: root.phaseText(root.phaseAngle)
             color: Appearance.colors.colOnSurfaceVariant ?? Appearance.m3colors.m3onSurfaceVariant
-            font.family: Appearance.font.family.main
             font.pixelSize: 11
         }
     }

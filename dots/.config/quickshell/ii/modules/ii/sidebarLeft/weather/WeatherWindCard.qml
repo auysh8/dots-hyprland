@@ -156,10 +156,9 @@ WeatherInsightCard {
             }
         }
 
-        Text {
+        StyledText {
             text: qsTr("Wind")
             color: root.mutedInk
-            font.family: Appearance.font.family.main
             font.pixelSize: 16
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter
@@ -212,18 +211,17 @@ WeatherInsightCard {
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: -8
 
-            Text {
+            StyledText {
                 id: speedNumber
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 text: root.animatedSpeedText()
                 color: root.ink
-                font.family: Appearance.font.family.main
                 font.pixelSize: root.speedNumberSize
                 font.weight: Font.Light
             }
 
-            Text {
+            StyledText {
                 id: speedUnit
                 anchors.left: speedNumber.right
                 anchors.leftMargin: 6
@@ -232,14 +230,13 @@ WeatherInsightCard {
                 visible: root.displayUnit.length > 0
                 text: root.displayUnit
                 color: root.ink
-                font.family: Appearance.font.family.main
                 font.pixelSize: root.speedUnitSize
                 font.weight: Font.Normal
             }
         }
     }
 
-    Text {
+    StyledText {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 36
@@ -247,7 +244,6 @@ WeatherInsightCard {
         horizontalAlignment: Text.AlignHCenter
         text: root.animatedDetailText()
         color: root.ink
-        font.family: Appearance.font.family.main
         font.pixelSize: 14
         font.bold: true
         elide: Text.ElideRight

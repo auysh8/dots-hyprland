@@ -32,7 +32,44 @@ Singleton {
         interval: 1000
         running: true
         repeat: true
-        onTriggered: root._updateTrigger++
+        onTriggered: {
+            root._updateTrigger++;
+            privacyFileView.reload();
+        }
+    }
+
+    FileView {
+        id: privacyFileView
+        path: "/tmp/quickshell_privacy.json"
+        onLoaded: {
+            const txt = privacyFileView.text();
+            if (!txt || txt.length === 0) {
+                root.mockCam = false;
+                root.mockMic = false;
+                return;
+            }
+            try {
+                const d = JSON.parse(txt);
+                if (d.active) {
+                    root.mockCam = !!d.cam;
+                    root.mockMic = !!d.mic;
+                    if (d.camApp) root.mockCamApp = d.camApp;
+                    if (d.micApp) root.mockMicApp = d.micApp;
+                    if (d.muted !== undefined) root.mockMicMuted = !!d.muted;
+                    if (d.levels) root.micLevels = d.levels;
+                } else {
+                    root.mockCam = false;
+                    root.mockMic = false;
+                }
+            } catch (e) {
+                root.mockCam = false;
+                root.mockMic = false;
+            }
+        }
+        onLoadFailed: {
+            root.mockCam = false;
+            root.mockMic = false;
+        }
     }
 
     readonly property var activeMicLinks: {
@@ -53,9 +90,38 @@ Singleton {
         return res;
     }
 
-    readonly property bool micActive: activeMicLinks.length > 0
+    // Mock test overrides
+    property bool mockMic: false
+    property bool mockCam: false
+    property string mockMicApp: "Discord"
+    property string mockCamApp: "OBS Studio"
+    property bool mockMicMuted: false
+
+    readonly property bool _rawMicActive: mockMic || activeMicLinks.length > 0
+    property bool micActive: _rawMicActive
+
+    Timer {
+        id: micReleaseDebounceTimer
+        interval: 350
+        repeat: false
+        onTriggered: {
+            if (!root._rawMicActive) {
+                root.micActive = false;
+            }
+        }
+    }
+
+    on_RawMicActiveChanged: {
+        if (_rawMicActive) {
+            micReleaseDebounceTimer.stop();
+            micActive = true;
+        } else {
+            micReleaseDebounceTimer.restart();
+        }
+    }
 
     readonly property string micAppName: {
+        if (mockMic) return mockMicApp;
         if (!micActive || activeMicLinks.length === 0) return "";
         const target = activeMicLinks[0].target;
         if (!target) return "";
@@ -105,9 +171,31 @@ Singleton {
         });
     }
 
-    readonly property bool camActive: activeCamLinks.length > 0 || v4l2CamActive
+    readonly property bool _rawCamActive: mockCam || activeCamLinks.length > 0 || v4l2CamActive
+    property bool camActive: _rawCamActive
+
+    Timer {
+        id: camReleaseDebounceTimer
+        interval: 350
+        repeat: false
+        onTriggered: {
+            if (!root._rawCamActive) {
+                root.camActive = false;
+            }
+        }
+    }
+
+    on_RawCamActiveChanged: {
+        if (_rawCamActive) {
+            camReleaseDebounceTimer.stop();
+            camActive = true;
+        } else {
+            camReleaseDebounceTimer.restart();
+        }
+    }
 
     readonly property string camAppName: {
+        if (mockCam) return mockCamApp;
         if (activeCamLinks.length > 0 && activeCamLinks[0].target) {
             const target = activeCamLinks[0].target;
             return (target.properties && target.properties["application.name"])
@@ -144,6 +232,7 @@ Singleton {
     readonly property bool privacyActive: micActive || camActive || screenSharing
 
     readonly property bool micMuted: {
+        if (mockMic) return mockMicMuted;
         if (Pipewire.defaultAudioSource && Pipewire.defaultAudioSource.audio) {
             return Pipewire.defaultAudioSource.audio.muted;
         }
@@ -151,6 +240,10 @@ Singleton {
     }
 
     function toggleMicMute() {
+        if (mockMic) {
+            mockMicMuted = !mockMicMuted;
+            return;
+        }
         if (Pipewire.defaultAudioSource && Pipewire.defaultAudioSource.audio) {
             Pipewire.defaultAudioSource.audio.muted = !Pipewire.defaultAudioSource.audio.muted;
         }

@@ -190,27 +190,25 @@ WeatherInsightCard {
             }
         }
 
-        Text {
+        StyledText {
             id: headerLabel
             height: cardHeader.height
             verticalAlignment: Text.AlignVCenter
             text: qsTr("Relative humidity")
             color: root.textInk
-            font.family: Appearance.font.family.main
             font.pixelSize: 16
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter
         }
     }
 
-    Text {
+    StyledText {
         anchors.left: parent.left
         anchors.top: cardHeader.bottom
         anchors.leftMargin: 22
         anchors.topMargin: 14
         text: root.animatedHumidityText()
         color: root.textInk
-        font.family: Appearance.font.family.main
         font.pixelSize: 56
         font.bold: true
         lineHeight: 0.9
@@ -232,20 +230,18 @@ WeatherInsightCard {
             color: "#fedf85"
             anchors.verticalCenter: parent.verticalCenter
 
-            Text {
+            StyledText {
                 anchors.centerIn: parent
                 text: root.animatedDewPointText()
                 color: "#281e00"
-                font.family: Appearance.font.family.main
                 font.pixelSize: 15
                 font.bold: true
             }
         }
 
-        Text {
+        StyledText {
             text: qsTr("Dew point")
             color: root.textInk
-            font.family: Appearance.font.family.main
             font.pixelSize: 16
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter

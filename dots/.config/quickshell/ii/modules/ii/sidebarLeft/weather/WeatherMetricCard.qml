@@ -28,7 +28,7 @@ Rectangle {
             radius: 21
             color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.15)
 
-            Text {
+            StyledText {
                 anchors.centerIn: parent
                 text: root.icon
                 color: root.accent
@@ -41,30 +41,27 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 1
 
-            Text {
+            StyledText {
                 text: root.label
                 color: Appearance.colors.colOnSurfaceVariant ?? Appearance.m3colors.m3onSurfaceVariant
-                font.family: Appearance.font.family.main
                 font.pixelSize: 11
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
 
-            Text {
+            StyledText {
                 text: root.value
                 color: Appearance.colors.colOnSurface
-                font.family: Appearance.font.family.main
                 font.bold: true
                 font.pixelSize: 14
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
 
-            Text {
+            StyledText {
                 text: root.detail
                 visible: root.detail.length > 0
                 color: Appearance.colors.colOutline
-                font.family: Appearance.font.family.main
                 font.pixelSize: 10
                 elide: Text.ElideRight
                 Layout.fillWidth: true

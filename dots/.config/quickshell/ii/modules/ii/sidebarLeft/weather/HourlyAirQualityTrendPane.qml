@@ -224,7 +224,7 @@ Item {
                     z: -1
                 }
 
-                Text {
+                StyledText {
                     id: leftValText
                     anchors.centerIn: parent
                     text: modelData.value
@@ -250,7 +250,7 @@ Item {
                     z: -1
                 }
 
-                Text {
+                StyledText {
                     id: rightLblText
                     anchors.centerIn: parent
                     text: modelData.label
@@ -298,7 +298,7 @@ Item {
                     width: root.itemWidth
                     height: root.height
 
-                    Text {
+                    StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: root.topPadding
                         text: modelData.hourText
@@ -318,7 +318,7 @@ Item {
                                            modelData.color).b, 0.58)
                     }
 
-                    Text {
+                    StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: root.chartBottom + 8
                         text: modelData.aqiText
@@ -354,7 +354,7 @@ Item {
         }
     }
 
-    Text {
+    StyledText {
         anchors.centerIn: parent
         visible: !root.hasData
         text: qsTr("Air quality data is unavailable")

@@ -470,7 +470,7 @@ Item {
                     height: parent.height
                     opacity: root.daily && index === 0 ? 0.48 : 1
 
-                    Text {
+                    StyledText {
                         width: parent.width
                         y: 4
                         text: metricColumn.modelData.timeText
@@ -481,7 +481,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                     }
 
-                    Text {
+                    StyledText {
                         visible: root.daily
                         width: parent.width
                         y: 22
@@ -531,7 +531,7 @@ Item {
                         animated: false
                     }
 
-                    Text {
+                    StyledText {
                         visible: !root.pureBarChart && root.validNumber(metricColumn.modelData.primary)
                         width: parent.width
                         y: Math.max(root.chartTop - 8, root.yFor(metricColumn.modelData.primary,
@@ -544,7 +544,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                     }
 
-                    Text {
+                    StyledText {
                         visible: !root.pureBarChart && root.validNumber(metricColumn.modelData.secondary)
                         width: parent.width
                         y: Math.min(root.chartBottom - 15, root.yFor(metricColumn.modelData.secondary,
@@ -557,7 +557,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                     }
 
-                    Text {
+                    StyledText {
                         visible: root.pureBarChart && !root.doublePrecipitation
                         width: parent.width
                         y: root.chartBottom + 7
@@ -570,7 +570,7 @@ Item {
                         elide: Text.ElideRight
                     }
 
-                    Text {
+                    StyledText {
                         visible: root.doublePrecipitation && root.validNumber(metricColumn.modelData.primary)
                                  && metricColumn.modelData.primary > 0
                         width: parent.width
@@ -583,7 +583,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                     }
 
-                    Text {
+                    StyledText {
                         visible: root.doublePrecipitation && root.validNumber(
                                      metricColumn.modelData.secondary) && metricColumn.modelData.secondary > 0
                         width: parent.width
@@ -596,7 +596,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                     }
 
-                    Text {
+                    StyledText {
                         visible: root.hasHistogram
                         width: parent.width
                         y: root.chartBottom + 7
@@ -643,7 +643,7 @@ Item {
                 z: -1
             }
 
-            Text {
+            StyledText {
                 id: valText
                 anchors.centerIn: parent
                 text: root.keyLineValueText
@@ -669,7 +669,7 @@ Item {
                 z: -1
             }
 
-            Text {
+            StyledText {
                 id: lblText
                 anchors.centerIn: parent
                 text: root.keyLineLabel

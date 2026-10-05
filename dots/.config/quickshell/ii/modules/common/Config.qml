@@ -105,12 +105,13 @@ Singleton {
             }
 
             property JsonObject appearance: JsonObject {
+                property bool borderless: true
                 property bool extraBackgroundTint: true
                 property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen
                 property JsonObject fonts: JsonObject {
-                    property string main: "Google Sans Flex"
-                    property string numbers: "Google Sans Flex"
-                    property string title: "Google Sans Flex"
+                    property string main: "Sora"
+                    property string numbers: "Sora"
+                    property string title: "Sora"
                     property string iconNerd: "JetBrains Mono NF"
                     property string monospace: "JetBrains Mono NF"
                     property string reading: "Readex Pro"

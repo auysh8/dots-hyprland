@@ -660,7 +660,6 @@ Singleton {
 
             // Fetch API keys if needed
             if (model?.requires_key && !KeyringStorage.loaded) KeyringStorage.fetchKeyringData();
-            if (model?.api_format === "gemini_web" && !geminiServerProcess.running) geminiServerProcess.running = true;
             
             requester.currentStrategy = root.currentApiStrategy;
             requester.currentStrategy.reset(); // Reset strategy state
@@ -1003,7 +1002,9 @@ Singleton {
                     try {
                         var fetched = JSON.parse(xhr.responseText);
                         if (fetched && fetched.length > 0) {
-                            modelFetcherTimer.running = false;
+                            if (fetched.length >= 3) {
+                                modelFetcherTimer.interval = 30000;
+                            }
                             for (var i = 0; i < fetched.length; i++) {
                                 var model = fetched[i];
                                 var modelKey = "gemini-web-" + model.id;
@@ -1019,6 +1020,8 @@ Singleton {
                                         "api_format": "gemini_web",
                                         "supportsTools": false
                                     });
+                                } else if (root.models[modelKey]) {
+                                    root.models[modelKey].name = "Gemini Web " + model.name;
                                 }
                             }
                         }

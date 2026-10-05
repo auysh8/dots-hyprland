@@ -14,9 +14,22 @@ Singleton {
     property int count: 0
     property string speed: ""
     property string status: "idle"
+    property string downloadedSize: ""
+    property string totalSize: ""
+    property string eta: ""
+    property string targetDir: "~/Downloads"
 
     // Path to the file written by the python native host
     readonly property string statusFile: "/tmp/quickshell_downloads.json"
+
+    Process {
+        id: togglePauseProc
+        command: ["python3", "-c", "import json\ntry:\n    with open('/tmp/quickshell_downloads.json') as f: d = json.load(f)\n    st = d.get('status', 'active')\n    d['status'] = 'active' if st == 'paused' else 'paused'\n    d['active'] = (d['status'] == 'active')\n    with open('/tmp/quickshell_downloads.json', 'w') as f: json.dump(d, f)\nexcept Exception: pass\n"]
+    }
+
+    function togglePause() {
+        togglePauseProc.running = true;
+    }
 
     // Called from shell.qml to ensure singleton is instantiated
     function load() {
@@ -65,6 +78,10 @@ Singleton {
                 root.count = data.count || 0;
                 root.speed = data.speed || "";
                 root.status = data.status || (root.active ? "active" : "idle");
+                root.downloadedSize = data.downloadedSize || data.downloaded_size || "";
+                root.totalSize = data.totalSize || data.total_size || "";
+                root.eta = data.eta || "";
+                root.targetDir = data.targetDir || data.target_dir || "~/Downloads";
             } catch (e) {
                 root.active = false;
                 root.status = "idle";

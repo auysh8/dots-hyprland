@@ -128,10 +128,9 @@ Item {
             }
         }
 
-        Text {
+        StyledText {
             text: qsTr("Visibility")
             color: Appearance.colors.colOnSurfaceVariant ?? Appearance.m3colors.m3onSurfaceVariant
-            font.family: Appearance.font.family.main
             font.pixelSize: 16
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter
@@ -144,19 +143,17 @@ Item {
         anchors.verticalCenterOffset: -2
         spacing: 4
 
-        Text {
+        StyledText {
             text: root.valueNumberText()
             color: Appearance.colors.colOnSurface
-            font.family: Appearance.font.family.main
             font.pixelSize: Math.round(root.width * 0.24)
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter
         }
 
-        Text {
+        StyledText {
             text: root.valueUnitText()
             color: Appearance.colors.colOnSurface
-            font.family: Appearance.font.family.main
             font.pixelSize: Math.round(root.width * 0.12)
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter
@@ -164,14 +161,13 @@ Item {
         }
     }
 
-    Text {
+    StyledText {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.verticalCenter
         anchors.topMargin: root.height * 0.13
         width: parent.width * 0.8
         text: root.descriptionText()
         color: Appearance.colors.colOnSurface
-        font.family: Appearance.font.family.main
         font.pixelSize: 18
         font.bold: true
         fontSizeMode: Text.Fit

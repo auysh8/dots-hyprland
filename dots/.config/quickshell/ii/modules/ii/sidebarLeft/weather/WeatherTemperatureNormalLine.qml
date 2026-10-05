@@ -1,5 +1,6 @@
 import QtQuick
 import qs.modules.common
+import qs.modules.common.widgets
 
 Item {
     id: root
@@ -32,7 +33,7 @@ Item {
         opacity: 0.6
     }
 
-    Text {
+    StyledText {
         anchors.left: parent.left
         anchors.leftMargin: 8
         anchors.bottom: parent.top
@@ -43,7 +44,7 @@ Item {
         font.pixelSize: 11
     }
 
-    Text {
+    StyledText {
         anchors.right: parent.right
         anchors.rightMargin: 8
         anchors.bottom: parent.top

@@ -95,7 +95,7 @@ Scope { // Scope
                             anchors.topMargin: Appearance.sizes.elevationMargin
                             anchors.bottomMargin: Appearance.sizes.hyprlandGapsOut
                             color: Appearance.colors.colLayer0
-                            border.width: 1
+                            border.width: (Config.options?.appearance?.borderless ?? true) ? 0 : 1
                             border.color: Appearance.colors.colLayer0Border
                             radius: Appearance.rounding.full
                         }

@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Material 3 Expressive Dynamic Island — Volume & Brightness Pills</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap');
+
+    :root {
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --vol-primary: #c084fc;
+      --vol-container: rgba(192, 132, 252, 0.2);
+      --vol-on-container: #f3e8ff;
+      --bright-primary: #fbbf24;
+      --bright-container: rgba(251, 191, 36, 0.2);
+      --bright-on-container: #fef3c7;
+    }
+
+    body {
+      font-family: var(--font-sans);
+    }
+
+    /* M3 Organic Morph Shapes */
+    .shape-cookie4 {
+      border-radius: 36% 64% 38% 62% / 64% 34% 66% 36%;
+    }
+    .shape-sunny {
+      clip-path: polygon(
+        50% 0%, 63% 13%, 82% 9%, 87% 28%, 100% 38%, 95% 57%, 99% 76%, 83% 86%, 70% 100%, 50% 93%, 30% 100%, 17% 86%, 1% 76%, 5% 57%, 0% 38%, 13% 28%, 18% 9%, 37% 13%
+      );
+    }
+
+    /* Spring Hover Physics */
+    .m3-spring {
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .m3-spring:hover {
+      transform: scale(1.06);
+    }
+    .m3-spring:active {
+      transform: scale(0.92);
+    }
+
+    /* Range slider custom styling */
+    input[type=range] {
+      -webkit-appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type=range]:focus {
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 18px;
+      width: 6px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 0 8px rgba(0,0,0,0.5);
+      cursor: ew-resize;
+      transition: all 0.15s ease;
+    }
+    input[type=range]:active::-webkit-slider-thumb {
+      width: 10px;
+      height: 22px;
+    }
+
+    /* Elevation Glow */
+    .island-glow {
+      box-shadow: 0 16px 42px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.09);
+    }
+  </style>
+</head>
+<body class="bg-[#0b0c10] text-[#e2e2e8] min-h-screen p-4 sm:p-8 flex flex-col items-center">
+
+  <!-- TOP HEADER -->
+  <header class="w-full max-w-5xl mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-6">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <span class="px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider uppercase rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">
+          M3 Expressive HUD
+        </span>
+        <span class="text-xs text-zinc-400">Dynamic Island • Quick Toggles</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black tracking-tight mt-1 text-white">
+        Volume & Brightness Pill Redesign
+      </h1>
+      <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">
+        Interactive pills featuring tactile morphing mute buttons, thick Android 15/16 capsule sliders, and radiant sunburst dials.
+      </p>
+    </div>
+
+    <!-- Mode Selector: Volume vs Brightness -->
+    <div class="flex items-center gap-2 bg-zinc-900/90 p-1.5 rounded-2xl border border-white/10 backdrop-blur-md">
+      <button onclick="setMode('volume')" id="btn-mode-vol" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-xl bg-violet-600 text-white shadow-md transition-all flex items-center gap-1.5">
+        <span>🔊 Volume Pill</span>
+      </button>
+      <button onclick="setMode('brightness')" id="btn-mode-bright" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 transition-all flex items-center gap-1.5">
+        <span>☀️ Brightness Pill</span>
+      </button>
+      <button onclick="setMode('compare')" id="btn-mode-compare" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 transition-all flex items-center gap-1.5">
+        <span>⚖️ Before & After</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN SHOWCASE CANVAS -->
+  <main class="w-full max-w-5xl flex flex-col items-center">
+
+    <!-- DESKTOP SIMULATOR STAGE -->
+    <div class="w-full relative rounded-3xl overflow-hidden border border-white/10 bg-gradient-to-b from-[#14151a] via-[#0f1013] to-[#090a0d] p-8 sm:p-14 min-h-[460px] flex flex-col items-center justify-center shadow-2xl">
+      
+      <!-- Subtle Ambient Grid & Top Notch -->
+      <div class="absolute inset-0 opacity-20 bg-[radial-gradient(#6366f1_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
+      <div id="ambient-glow" class="absolute -top-32 w-96 h-96 bg-violet-600/15 rounded-full blur-3xl pointer-events-none transition-all duration-700"></div>
+
+      <div class="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] text-zinc-500 font-mono uppercase tracking-widest">
+        <span>Top Screen Center • Active Mode HUD</span>
+      </div>
+
+      <!-- ========================================================================= -->
+      <!-- 1. VOLUME PILL SHOWCASE -->
+      <!-- ========================================================================= -->
+      <div id="view-volume" class="hud-view w-full flex flex-col items-center transition-all duration-300">
+        
+        <!-- Sub-Concept Tabs for Volume -->
+        <div class="flex items-center gap-2 mb-6">
+          <button onclick="setVolConcept('thick-pill')" id="tab-v1" class="v-tab px-3 py-1 rounded-lg bg-violet-500/20 text-violet-300 border border-violet-500/30 text-xs font-bold transition-all">
+            Concept 1: Android 15 Thick Capsule
+          </button>
+          <button onclick="setVolConcept('wavy-slider')" id="tab-v2" class="v-tab px-3 py-1 rounded-lg bg-white/5 text-zinc-400 hover:text-white text-xs font-semibold transition-all">
+            Concept 2: Expressive Wavy Track
+          </button>
+          <button onclick="setVolConcept('bento-hud')" id="tab-v3" class="v-tab px-3 py-1 rounded-lg bg-white/5 text-zinc-400 hover:text-white text-xs font-semibold transition-all">
+            Concept 3: Tactile Device HUD
+          </button>
+        </div>
+
+        <!-- The Dynamic Island Container (280px x 52px expanded HUD) -->
+        <div class="relative w-full max-w-[310px] h-[58px] rounded-[29px] bg-[#16171d]/95 border border-white/10 p-2.5 island-glow backdrop-blur-2xl flex items-center transition-all duration-300">
+          
+          <div class="w-full flex items-center justify-between gap-3">
+            
+            <!-- 1. Tactile Morphing Mute Button -->
+            <button onclick="toggleMute()" id="vol-icon-btn" class="relative w-10 h-10 flex-shrink-0 flex items-center justify-center m3-spring group focus:outline-none" title="Click to Toggle Mute">
+              <!-- Morphing Background Container -->
+              <div id="vol-icon-shape" class="w-full h-full rounded-2xl bg-violet-600/30 border border-violet-400/40 flex items-center justify-center shadow-inner transition-all duration-300">
+                <!-- Speaker Icon SVG -->
+                <svg id="vol-icon-svg" class="w-5 h-5 text-violet-200 transition-transform duration-200" fill="currentColor" viewBox="0 0 24 24">
+                  <path id="vol-icon-path" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                </svg>
+              </div>
+
+              <!-- Mute strike badge overlay -->
+              <span id="vol-mute-dot" class="hidden absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-[#16171d]"></span>
+            </button>
+
+            <!-- 2. Slider Center Track -->
+            <div class="flex-1 relative flex items-center">
+              
+              <!-- Style 1: Thick Android 15 Capsule Track -->
+              <div id="vol-slider-c1" class="w-full h-8 rounded-full bg-white/5 border border-white/10 relative overflow-hidden flex items-center p-1">
+                <!-- Level Fill Bar -->
+                <div id="vol-fill-bar" class="absolute left-0 top-0 bottom-0 bg-violet-600/40 border-r border-violet-400/60 transition-all duration-100 rounded-l-full" style="width: 65%;"></div>
+                
+                <!-- HTML range input overlaid for instant interaction -->
+                <input type="range" id="vol-slider-input" min="0" max="100" value="65" oninput="onVolSlider(this.value)" class="w-full relative z-10 opacity-70 hover:opacity-100 transition-opacity">
+              </div>
+
+              <!-- Style 2: Wavy Slider (Animated sine wave fill) -->
+              <div id="vol-slider-c2" class="hidden w-full h-8 rounded-full bg-white/5 border border-white/10 relative overflow-hidden flex items-center p-1">
+                <div id="vol-wavy-fill" class="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-violet-600/50 to-pink-500/50 transition-all duration-100" style="width: 65%;"></div>
+                <input type="range" min="0" max="100" value="65" oninput="onVolSlider(this.value)" class="w-full relative z-10">
+              </div>
+
+              <!-- Style 3: Bento HUD with mini audio visualizer peek -->
+              <div id="vol-slider-c3" class="hidden w-full flex flex-col justify-center">
+                <div class="flex items-center justify-between text-[10px] text-zinc-400 mb-0.5">
+                  <span class="font-bold text-violet-300">Default Speaker</span>
+                  <span id="vol-c3-device" class="font-mono">Sink 1</span>
+                </div>
+                <input type="range" min="0" max="100" value="65" oninput="onVolSlider(this.value)" class="w-full">
+              </div>
+
+            </div>
+
+            <!-- 3. Bold Tabular Percentage Chip -->
+            <div class="w-10 text-right flex-shrink-0">
+              <span id="vol-pct-text" class="text-sm font-black text-white font-mono tracking-tight">65%</span>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- Volume Interactive Feedback Rationale -->
+        <div class="mt-8 max-w-md text-center">
+          <div class="text-xs font-bold text-white flex items-center justify-center gap-1.5">
+            <span>✨ Tactile Micro-Interactions:</span>
+          </div>
+          <p class="text-xs text-zinc-400 mt-1">
+            <strong>Click the speaker icon</strong> to instantly toggle Mute! When muted, the icon container morphs to an organic Cookie shape and flashes <span class="text-red-400 font-semibold">colError</span>.
+          </p>
+        </div>
+
+      </div>
+
+      <!-- ========================================================================= -->
+      <!-- 2. BRIGHTNESS PILL SHOWCASE -->
+      <!-- ========================================================================= -->
+      <div id="view-brightness" class="hud-view hidden w-full flex flex-col items-center transition-all duration-300">
+        
+        <!-- Sub-Concept Tabs for Brightness -->
+        <div class="flex items-center gap-2 mb-6">
+          <button onclick="setBrightConcept('sunburst-capsule')" id="tab-b1" class="b-tab px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold transition-all">
+            Concept 1: Radiant Sunburst Capsule
+          </button>
+          <button onclick="setBrightConcept('minimal-amber')" id="tab-b2" class="b-tab px-3 py-1 rounded-lg bg-white/5 text-zinc-400 hover:text-white text-xs font-semibold transition-all">
+            Concept 2: Warm Amber Glow HUD
+          </button>
+        </div>
+
+        <!-- The Dynamic Island Container -->
+        <div class="relative w-full max-w-[310px] h-[58px] rounded-[29px] bg-[#16171d]/95 border border-white/10 p-2.5 island-glow backdrop-blur-2xl flex items-center transition-all duration-300">
+          
+          <div class="w-full flex items-center justify-between gap-3">
+            
+            <!-- 1. Rotating Radiant Sun Icon Container -->
+            <button onclick="cycleBrightness()" id="bright-icon-btn" class="relative w-10 h-10 flex-shrink-0 flex items-center justify-center m3-spring group focus:outline-none" title="Click to Cycle: 25% → 50% → 75% → 100%">
+              <!-- Morphing Sun Shape (VerySunny / Cookie) -->
+              <div id="bright-icon-shape" class="w-full h-full rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shadow-inner transition-all duration-300">
+                <!-- Sun Icon -->
+                <svg id="bright-icon-svg" class="w-5 h-5 text-amber-300 transition-transform duration-300" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06zm1.06-10.96c.39-.39.39-1.03 0-1.41s-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36c.39-.39.39-1.03 0-1.41s-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/>
+                </svg>
+              </div>
+            </button>
+
+            <!-- 2. Slider Center Track -->
+            <div class="flex-1 relative flex items-center">
+              
+              <div class="w-full h-8 rounded-full bg-white/5 border border-white/10 relative overflow-hidden flex items-center p-1">
+                <!-- Level Fill Bar with Golden Amber Gradient -->
+                <div id="bright-fill-bar" class="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-amber-500/30 to-amber-400/50 border-r border-amber-300/60 transition-all duration-100 rounded-l-full" style="width: 80%;"></div>
+                
+                <input type="range" id="bright-slider-input" min="5" max="100" value="80" oninput="onBrightSlider(this.value)" class="w-full relative z-10 opacity-70 hover:opacity-100 transition-opacity">
+              </div>
+
+            </div>
+
+            <!-- 3. Bold Tabular Percentage Chip -->
+            <div class="w-10 text-right flex-shrink-0">
+              <span id="bright-pct-text" class="text-sm font-black text-amber-200 font-mono tracking-tight">80%</span>
+            </div>
+
+          </div>
+
+        </div>
+
+        <div class="mt-8 max-w-md text-center">
+          <div class="text-xs font-bold text-white flex items-center justify-center gap-1.5">
+            <span>☀️ Adaptive Sunburst:</span>
+          </div>
+          <p class="text-xs text-zinc-400 mt-1">
+            <strong>Click the sun icon</strong> to cycle brightness presets (25% → 50% → 75% → 100%). As brightness increases, the sun rotates and scales with higher luminous intensity.
+          </p>
+        </div>
+
+      </div>
+
+      <!-- ========================================================================= -->
+      <!-- 3. BEFORE & AFTER DIRECT COMPARISON -->
+      <!-- ========================================================================= -->
+      <div id="view-compare" class="hud-view hidden w-full flex flex-col items-center transition-all duration-300">
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-3xl">
+          
+          <!-- Current Volume Implementation -->
+          <div class="flex flex-col items-center">
+            <span class="text-xs font-bold uppercase tracking-wider text-zinc-500 mb-3">Current Volume Pill</span>
+            
+            <div class="w-full max-w-[280px] h-[52px] rounded-[26px] bg-[#1a1b1f] border border-white/5 p-2 flex items-center justify-between gap-2.5 shadow-md">
+              <div class="w-9 h-9 rounded-xl bg-[#2a2d36] flex items-center justify-center text-zinc-400 text-sm">
+                <span>🔊</span>
+              </div>
+              <div class="flex-1 h-3 rounded-full bg-zinc-800 relative flex items-center">
+                <div class="h-full bg-zinc-400 rounded-full" style="width: 50%;"></div>
+              </div>
+              <span class="text-xs font-bold text-zinc-400 font-mono">50%</span>
+            </div>
+
+            <div class="mt-4 p-3 rounded-xl bg-white/5 text-[11px] text-zinc-400 text-left w-full max-w-[280px]">
+              <span class="font-bold text-zinc-300">Current Limitations:</span>
+              <ul class="list-disc pl-4 mt-1 space-y-1">
+                <li>Icon box is static (clicking does not mute)</li>
+                <li>Thin standard slider lacks M3 Expressive pill feel</li>
+                <li>Monotone grey colors lacking contrast</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- M3 Expressive Redesign -->
+          <div class="flex flex-col items-center">
+            <span class="text-xs font-bold uppercase tracking-wider text-violet-400 mb-3">✨ M3 Expressive Redesign</span>
+            
+            <div class="w-full max-w-[300px] h-[56px] rounded-[28px] bg-[#16171d] border border-violet-500/30 p-2.5 flex items-center justify-between gap-3 shadow-xl">
+              <div class="w-10 h-10 rounded-2xl bg-violet-600/30 border border-violet-400/40 flex items-center justify-center text-violet-200">
+                <span>🔊</span>
+              </div>
+              <div class="flex-1 h-8 rounded-full bg-white/5 border border-white/10 relative overflow-hidden flex items-center p-1">
+                <div class="absolute inset-y-0 left-0 bg-violet-600/40 rounded-l-full border-r border-violet-400" style="width: 65%;"></div>
+                <div class="relative z-10 w-full flex justify-between px-2 text-[9px] text-violet-300/80 font-bold uppercase font-mono">
+                  <span>Vol</span>
+                </div>
+              </div>
+              <span class="text-sm font-black text-white font-mono">65%</span>
+            </div>
+
+            <div class="mt-4 p-3 rounded-xl bg-violet-500/10 border border-violet-500/20 text-[11px] text-violet-200 text-left w-full max-w-[300px]">
+              <span class="font-bold text-white">Expressive Upgrades:</span>
+              <ul class="list-disc pl-4 mt-1 space-y-1 text-zinc-300">
+                <li>Clickable icon box toggles mute with shape morph</li>
+                <li>Thick pill track with high-contrast fill level</li>
+                <li>Tabular bold typography with smooth slider scrubbing</li>
+              </ul>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- CODE SNIPPET / QML INTEGRATION ACCORDION -->
+    <section class="w-full mt-8 bg-zinc-900/60 rounded-3xl border border-white/10 p-6 sm:p-8 backdrop-blur-md">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <span>🛠️ Ready QML Drop-in for DynamicIsland.qml</span>
+          </h2>
+          <p class="text-xs text-zinc-400 mt-0.5">
+            Drop-in replacement for the Volume & Brightness loaders around line 1815 in <code class="text-violet-300 font-mono">DynamicIsland.qml</code>.
+          </p>
+        </div>
+        <button onclick="copyQmlHudCode()" id="copy-btn" class="px-3.5 py-1.5 rounded-xl bg-violet-600/30 hover:bg-violet-600/50 text-xs font-semibold text-violet-200 border border-violet-500/30 transition-all flex items-center gap-1.5 self-start">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" stroke-width="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke-width="2"/></svg>
+          <span id="copy-label">Copy QML Code</span>
+        </button>
+      </div>
+
+      <div class="bg-black/60 rounded-2xl p-4 border border-white/5 font-mono text-xs text-zinc-300 overflow-x-auto leading-relaxed">
+        <pre><code id="qml-hud-code">// =========================================================================
+// M3 Expressive Volume Content with Interactive Click-to-Mute
+// =========================================================================
+Loader {
+    active: islandPill.renderActive && islandPill.renderMode === 1
+    anchors.fill: parent
+    anchors.leftMargin: 10
+    anchors.rightMargin: 14
+
+    sourceComponent: RowLayout {
+        spacing: 10
+
+        readonly property bool isMuted: Audio.sink && Audio.sink.audio && Audio.sink.audio.muted
+        readonly property color containerColor: isMuted ? Appearance.colors.colError : Appearance.colors.colPrimaryContainer
+        readonly property color onContainerColor: isMuted ? Appearance.colors.colOnError : Appearance.colors.colOnPrimaryContainer
+
+        // 1. Tactile Morphing Icon Box with Click-to-Mute Action
+        Item {
+            Layout.preferredWidth: 38
+            Layout.preferredHeight: 38
+            Layout.alignment: Qt.AlignVCenter
+
+            scale: muteMouseArea.pressed ? 0.9 : 1.0
+            Behavior on scale { NumberAnimation { duration: 150 } }
+
+            MaterialShape {
+                anchors.fill: parent
+                implicitSize: 38
+                shape: isMuted ? MaterialShape.Shape.Cookie4Sided : MaterialShape.Shape.Clover4Leaf
+                color: containerColor
+                Behavior on color { ColorAnimation { duration: 200 } }
+            }
+
+            MaterialSymbol {
+                anchors.centerIn: parent
+                iconSize: 20
+                fill: 1
+                color: onContainerColor
+                text: {
+                    if (isMuted) return "volume_off";
+                    if (Audio.value > 0.5) return "volume_up";
+                    if (Audio.value > 0) return "volume_down";
+                    return "volume_mute";
+                }
+            }
+
+            MouseArea {
+                id: muteMouseArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (Audio.sink && Audio.sink.audio)
+                        Audio.sink.audio.muted = !Audio.sink.audio.muted;
+                }
+            }
+        }
+
+        // 2. M3 Expressive Thick Pill Slider
+        StyledSlider {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignVCenter
+            configuration: StyledSlider.Configuration.M // Thick M3 capsule
+            stopIndicatorValues: []
+            value: Audio.value || 0
+            onMoved: {
+                if (Audio.sink && Audio.sink.audio)
+                    Audio.sink.audio.volume = value;
+            }
+            highlightColor: isMuted ? Appearance.colors.colError : Appearance.colors.colPrimary
+        }
+
+        // 3. Bold Tabular Percentage
+        StyledText {
+            text: {
+                var v = Audio.value;
+                return (isNaN(v) || v === undefined ? 0 : Math.round(v * 100)) + "%";
+            }
+            color: isMuted ? Appearance.colors.colError : Appearance.colors.colOnSurface
+            font.pixelSize: 13
+            font.weight: Font.Black
+            font.features: { "tnum": 1 }
+            Layout.preferredWidth: 38
+            horizontalAlignment: Text.AlignRight
+        }
+    }
+}</code></pre>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- INTERACTIVE JS ENGINE -->
+  <script>
+    let isMuted = false;
+    let volumeLevel = 65;
+    let brightnessLevel = 80;
+    let sunAngle = 0;
+
+    function setMode(mode) {
+      document.querySelectorAll('.hud-view').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById('view-' + mode);
+      if (target) target.classList.remove('hidden');
+
+      const glow = document.getElementById('ambient-glow');
+      if (mode === 'brightness') {
+        glow.className = 'absolute -top-32 w-96 h-96 bg-amber-500/15 rounded-full blur-3xl pointer-events-none transition-all duration-700';
+      } else {
+        glow.className = 'absolute -top-32 w-96 h-96 bg-violet-600/15 rounded-full blur-3xl pointer-events-none transition-all duration-700';
+      }
+
+      ['btn-mode-vol', 'btn-mode-bright', 'btn-mode-compare'].forEach(id => {
+        const btn = document.getElementById(id);
+        btn.classList.remove('bg-violet-600', 'text-white', 'shadow-md');
+        btn.classList.add('text-zinc-400');
+      });
+      const activeBtn = document.getElementById('btn-mode-' + (mode === 'volume' ? 'vol' : mode === 'brightness' ? 'bright' : 'compare'));
+      if (activeBtn) {
+        activeBtn.classList.remove('text-zinc-400');
+        activeBtn.classList.add('bg-violet-600', 'text-white', 'shadow-md');
+      }
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      const shape = document.getElementById('vol-icon-shape');
+      const dot = document.getElementById('vol-mute-dot');
+      const svg = document.getElementById('vol-icon-svg');
+      const bar = document.getElementById('vol-fill-bar');
+
+      if (isMuted) {
+        shape.className = 'w-full h-full shape-cookie4 bg-red-500/30 border border-red-400/50 flex items-center justify-center shadow-inner transition-all duration-300';
+        svg.className = 'w-5 h-5 text-red-300 transition-transform duration-200';
+        dot.classList.remove('hidden');
+        bar.className = 'absolute left-0 top-0 bottom-0 bg-red-600/40 border-r border-red-400/60 transition-all duration-100 rounded-l-full';
+        document.getElementById('vol-pct-text').textContent = 'Mute';
+        document.getElementById('vol-pct-text').className = 'text-sm font-black text-red-400 font-mono tracking-tight';
+      } else {
+        shape.className = 'w-full h-full rounded-2xl bg-violet-600/30 border border-violet-400/40 flex items-center justify-center shadow-inner transition-all duration-300';
+        svg.className = 'w-5 h-5 text-violet-200 transition-transform duration-200';
+        dot.classList.add('hidden');
+        bar.className = 'absolute left-0 top-0 bottom-0 bg-violet-600/40 border-r border-violet-400/60 transition-all duration-100 rounded-l-full';
+        document.getElementById('vol-pct-text').textContent = volumeLevel + '%';
+        document.getElementById('vol-pct-text').className = 'text-sm font-black text-white font-mono tracking-tight';
+      }
+    }
+
+    function onVolSlider(val) {
+      volumeLevel = val;
+      if (isMuted) toggleMute(); // Unmute on adjust
+      document.getElementById('vol-fill-bar').style.width = val + '%';
+      const wavy = document.getElementById('vol-wavy-fill');
+      if (wavy) wavy.style.width = val + '%';
+      document.getElementById('vol-pct-text').textContent = val + '%';
+    }
+
+    function setVolConcept(id) {
+      document.querySelectorAll('.v-tab').forEach(b => {
+        b.className = 'v-tab px-3 py-1 rounded-lg bg-white/5 text-zinc-400 hover:text-white text-xs font-semibold transition-all';
+      });
+      ['vol-slider-c1', 'vol-slider-c2', 'vol-slider-c3'].forEach(cid => {
+        document.getElementById(cid).classList.add('hidden');
+      });
+
+      if (id === 'thick-pill') {
+        document.getElementById('vol-slider-c1').classList.remove('hidden');
+        document.getElementById('tab-v1').className = 'v-tab px-3 py-1 rounded-lg bg-violet-500/20 text-violet-300 border border-violet-500/30 text-xs font-bold transition-all';
+      } else if (id === 'wavy-slider') {
+        document.getElementById('vol-slider-c2').classList.remove('hidden');
+        document.getElementById('tab-v2').className = 'v-tab px-3 py-1 rounded-lg bg-violet-500/20 text-violet-300 border border-violet-500/30 text-xs font-bold transition-all';
+      } else if (id === 'bento-hud') {
+        document.getElementById('vol-slider-c3').classList.remove('hidden');
+        document.getElementById('tab-v3').className = 'v-tab px-3 py-1 rounded-lg bg-violet-500/20 text-violet-300 border border-violet-500/30 text-xs font-bold transition-all';
+      }
+    }
+
+    function cycleBrightness() {
+      const presets = [25, 50, 75, 100];
+      const curIdx = presets.indexOf(Number(brightnessLevel));
+      const nextVal = presets[(curIdx + 1) % presets.length];
+      onBrightSlider(nextVal);
+      document.getElementById('bright-slider-input').value = nextVal;
+    }
+
+    function onBrightSlider(val) {
+      brightnessLevel = val;
+      document.getElementById('bright-fill-bar').style.width = val + '%';
+      document.getElementById('bright-pct-text').textContent = val + '%';
+
+      sunAngle = (sunAngle + 45) % 360;
+      const sunSvg = document.getElementById('bright-icon-svg');
+      if (sunSvg) {
+        sunSvg.style.transform = `rotate(${sunAngle}deg) scale(${0.8 + (val / 100) * 0.4})`;
+      }
+    }
+
+    function setBrightConcept(id) {
+      document.querySelectorAll('.b-tab').forEach(b => {
+        b.className = 'b-tab px-3 py-1 rounded-lg bg-white/5 text-zinc-400 hover:text-white text-xs font-semibold transition-all';
+      });
+      if (id === 'sunburst-capsule') {
+        document.getElementById('tab-b1').className = 'b-tab px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold transition-all';
+      } else {
+        document.getElementById('tab-b2').className = 'b-tab px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold transition-all';
+      }
+    }
+
+    function copyQmlHudCode() {
+      const code = document.getElementById('qml-hud-code').innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        const label = document.getElementById('copy-label');
+        label.textContent = 'Copied to Clipboard!';
+        setTimeout(() => { label.textContent = 'Copy QML Code'; }, 2000);
+      });
+    }
+  </script>
+</body>
+</html>

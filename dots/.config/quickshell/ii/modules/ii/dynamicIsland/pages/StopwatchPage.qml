@@ -18,7 +18,7 @@ Item {
     readonly property bool isRunning: TimerService.stopwatchRunning
     readonly property bool hasElapsed: TimerService.stopwatchTime > 0
     readonly property color containerColor: Appearance.colors.colTertiaryContainer
-    readonly property color onContainerColor: Appearance.colors.colOnTertiaryContainer
+    readonly property color contentColor: Appearance.colors.colOnTertiaryContainer
     readonly property color accentColor: Appearance.colors.colTertiary
     readonly property color onAccentColor: Appearance.colors.colOnTertiary
 
@@ -64,7 +64,7 @@ Item {
                 text: "timer"
                 iconSize: 32
                 fill: 1
-                color: Appearance.colors.colOnTertiaryContainer
+                color: stopwatchPageRoot.accentColor
             }
         }
 

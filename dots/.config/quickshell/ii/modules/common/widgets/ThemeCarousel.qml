@@ -85,7 +85,7 @@ Item {
                 }
             }
 
-            Text {
+            StyledText {
                 text: model.name
                 color: "white"
                 font.pixelSize: 22

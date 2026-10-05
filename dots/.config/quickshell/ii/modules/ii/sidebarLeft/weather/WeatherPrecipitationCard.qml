@@ -115,13 +115,12 @@ WeatherInsightCard {
             }
         }
 
-        Text {
+        StyledText {
             id: headerLabel
             height: cardHeader.height
             verticalAlignment: Text.AlignVCenter
             text: qsTr("Precipitation")
             color: root.mutedInk
-            font.family: Appearance.font.family.main
             font.pixelSize: 16
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter
@@ -143,19 +142,18 @@ WeatherInsightCard {
             anchors.left: parent.left
             anchors.bottom: parent.bottom
 
-            Text {
+            StyledText {
                 id: valueNumber
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 text: root.animatedValueText()
                 color: root.ink
-                font.family: Appearance.font.family.main
                 font.pixelSize: root.valueNumberSize
                 font.weight: Font.Light
                 lineHeight: 0.9
             }
 
-            Text {
+            StyledText {
                 id: valueUnit
                 anchors.left: valueNumber.right
                 anchors.leftMargin: 6
@@ -164,14 +162,13 @@ WeatherInsightCard {
                 visible: root.displayUnit.length > 0
                 text: root.displayUnit
                 color: root.ink
-                font.family: Appearance.font.family.main
                 font.pixelSize: root.valueUnitSize
                 font.weight: Font.Normal
             }
         }
     }
 
-    Text {
+    StyledText {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: valueBlock.bottom
@@ -180,7 +177,6 @@ WeatherInsightCard {
         anchors.topMargin: 8
         text: root.footerText
         color: root.ink
-        font.family: Appearance.font.family.main
         font.pixelSize: 15
         font.bold: true
         elide: Text.ElideRight

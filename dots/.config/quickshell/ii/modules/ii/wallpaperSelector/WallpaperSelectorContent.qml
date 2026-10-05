@@ -133,7 +133,7 @@ MouseArea {
             margins: Appearance.sizes.elevationMargin
         }
         focus: true
-        border.width: 1
+        border.width: (Config.options?.appearance?.borderless ?? true) ? 0 : 1
         border.color: Appearance.colors.colLayer0Border
         color: Appearance.colors.colLayer0
         radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1

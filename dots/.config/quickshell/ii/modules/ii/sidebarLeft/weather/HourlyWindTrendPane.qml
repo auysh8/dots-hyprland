@@ -207,7 +207,7 @@ Item {
                     width: root.itemWidth
                     height: root.height
 
-                    Text {
+                    StyledText {
                         width: parent.width
                         y: root.topPadding
                         text: modelData.hourText
@@ -238,7 +238,7 @@ Item {
                                            modelData.color).b, 0.96)
                     }
 
-                    Text {
+                    StyledText {
                         visible: root.validNumber(modelData.speed) && modelData.speed > 0
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: parent.barTop - 22
@@ -275,7 +275,7 @@ Item {
         }
     }
 
-    Text {
+    StyledText {
         anchors.centerIn: parent
         visible: !root.hasData
         text: qsTr("Wind data is unavailable")

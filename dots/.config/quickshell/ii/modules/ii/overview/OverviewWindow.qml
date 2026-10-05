@@ -114,7 +114,7 @@ Item { // Window
         clip: true
 
         border.color: ColorUtils.transparentize(Appearance.colors.colOutline, 0.85)
-        border.width: 1
+        border.width: (Config.options?.appearance?.borderless ?? true) ? 0 : 1
 
         // Live Window Preview Capture
         ScreencopyView {
@@ -145,7 +145,7 @@ Item { // Window
             height: badgeSize
             radius: badgeSize * 0.28
             color: Appearance.m3colors.m3surfaceContainerHigh
-            border.width: 1
+            border.width: (Config.options?.appearance?.borderless ?? true) ? 0 : 1
             border.color: ColorUtils.transparentize(Appearance.m3colors.m3outlineVariant, 0.7)
 
             StyledImage {

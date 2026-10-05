@@ -329,7 +329,7 @@ Item {
                         }
 
                         // Task Content Text
-                        Text {
+                        StyledText {
                             id: todoContentText
                             anchors.left: checkContainer.right
                             anchors.leftMargin: 12
@@ -338,11 +338,9 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: (todoItem.modelData && todoItem.modelData.content) ? todoItem.modelData.content : ""
                             wrapMode: Text.Wrap
-                            font.family: Appearance.font.family.main
                             font.pixelSize: Appearance.font.pixelSize.normal
                             font.weight: Font.Medium
                             font.strikeout: todoItem.isVisualDone
-                            renderType: Text.QtRendering
                             color: todoItem.isVisualDone 
                                 ? Appearance.colors.colSubtext 
                                 : Appearance.colors.colOnLayer0

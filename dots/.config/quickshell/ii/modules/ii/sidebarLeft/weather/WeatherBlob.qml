@@ -149,34 +149,31 @@ Item {
             }
         }
 
-        Text {
+        StyledText {
             text: root.title
             color: Appearance.colors.colOnSurfaceVariant ?? Appearance.m3colors.m3onSurfaceVariant
-            font.family: Appearance.font.family.main
             font.bold: true
             font.pixelSize: 16
             anchors.verticalCenter: parent.verticalCenter
         }
     }
 
-    Text {
+    StyledText {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: -4
         text: isNaN(valueAnimation.currentValue) ? "--" : Math.round(valueAnimation.currentValue)
         color: Appearance.colors.colOnSurface
-        font.family: Appearance.font.family.main
         font.bold: true
         font.pixelSize: 58
     }
 
-    Text {
+    StyledText {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.verticalCenter
         anchors.topMargin: 16
         width: parent.width * 0.82
         text: root.level
         color: Appearance.colors.colOnSurface
-        font.family: Appearance.font.family.main
         font.pixelSize: 18
         font.bold: true
         fontSizeMode: Text.Fit

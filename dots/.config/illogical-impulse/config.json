@@ -18,20 +18,21 @@
     "tool": "functions"
   },
   "appearance": {
+    "borderless": true,
     "extraBackgroundTint": true,
     "fakeScreenRounding": 2,
     "fonts": {
       "expressive": "Space Grotesk",
       "iconNerd": "JetBrains Mono NF",
-      "main": "Google Sans Flex",
+      "main": "Sora",
       "monospace": "JetBrains Mono NF",
-      "numbers": "Google Sans Flex",
+      "numbers": "Sora",
       "reading": "Readex Pro",
-      "title": "Google Sans Flex"
+      "title": "Sora"
     },
     "palette": {
       "accentColor": "",
-      "type": "auto"
+      "type": "scheme-tonal-spot"
     },
     "transparency": {
       "automatic": false,
@@ -72,7 +73,7 @@
   "background": {
     "centeredWallpaper": true,
     "centeredWallpaperAutoResize": true,
-    "centeredWallpaperColor": "tertiaryContainer",
+    "centeredWallpaperColor": "secondaryContainer",
     "centeredWallpaperFaceTracking": true,
     "centeredWallpaperOnlyWhenLocked": true,
     "centeredWallpaperShape": "Clover4Leaf",
@@ -103,8 +104,8 @@
     "splitSide": "left",
     "thumbnailPath": "",
     "transitionBezierCurve": [
-      0.03,
-      1.11,
+      0.28,
+      0.81,
       0.94,
       0.54,
       1,
@@ -159,7 +160,7 @@
         "quote": {
           "enable": true,
           "followClock": false,
-          "text": "The soul is never born and never dies."
+          "text": "Work is worship."
         },
         "showOnlyWhenLocked": false,
         "style": "pixel",
@@ -261,7 +262,7 @@
         "y": 781.29296875
       }
     },
-    "widgetsLocked": false
+    "widgetsLocked": true
   },
   "bar": {
     "autoHide": {
@@ -313,8 +314,8 @@
       "enable": true,
       "enableGPS": false,
       "fetchInterval": 10,
-      "latitude": 28.491508,
-      "longitude": 77.298192,
+      "latitude": 28.491645,
+      "longitude": 77.298208,
       "useUSCS": false
     },
     "workspaces": {

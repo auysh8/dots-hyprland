@@ -4,6 +4,7 @@ import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Wayland
 import "modules/common" as Common
+import qs.modules.common.widgets
 
 Scope {
 	id: root
@@ -80,16 +81,14 @@ Scope {
 						horizontalCenter: parent.horizontalCenter
 					}
 
-					Text {
-						renderType: Text.NativeRendering
+					StyledText {
 						font.family: Common.Appearance.font.family.title
 						font.pointSize: 14
 						text: root.failed ? "Quickshell: Reload failed" : "Quickshell reloaded"
 						color: failed ? "#ff93000A" : "#ff0C1F13"
 					}
 
-					Text {
-						renderType: Text.NativeRendering
+					StyledText {
 						font.family: Common.Appearance.font.family.monospace
 						font.pointSize: 11
 						text: root.errorString

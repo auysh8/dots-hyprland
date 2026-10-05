@@ -36,7 +36,123 @@ Singleton {
                 });
         }
         property MprisPlayer trackedPlayer: null;
-        property MprisPlayer activePlayer: trackedPlayer ?? players[0] ?? null;
+        property MprisPlayer manualPinnedPlayer: null;
+        property real manualPinTimestamp: 0;
+        property var lastPlayTimestamps: ({})
+        property var lastKnownPositions: ({})
+        property var positionLastMoved: ({})
+
+        function getPlayerKey(player) {
+            if (!player) return "";
+            return player.dbusName || player.identity || ("player_" + (player.uniqueId || 0));
+        }
+
+        function scorePlayer(p) {
+            if (!p) return -1000;
+            let score = 0;
+            let now = Date.now();
+            let key = getPlayerKey(p);
+            let isPlaying = p.isPlaying || p.playbackState === MprisPlaybackState.Playing;
+
+            // Manual user pin bonus (highest weight)
+            if (manualPinnedPlayer && p === manualPinnedPlayer) {
+                score += 300;
+            }
+
+            // Real playback status
+            if (isPlaying) {
+                score += 100;
+
+                // Verification of timeline advancement:
+                // If position actually moved within last 4 seconds, grant bonus
+                let lastMoved = positionLastMoved[key] || 0;
+                if (now - lastMoved < 4000) {
+                    score += 50;
+                }
+            } else if (p.playbackState === MprisPlaybackState.Paused) {
+                score += 10;
+            } else {
+                score -= 50; // Stopped or invalid
+            }
+
+            // Valid metadata bonus
+            let title = (p.trackTitle || "").trim();
+            if (title.length > 0) score += 20;
+
+            let art = (p.trackArtUrl || "").trim();
+            if (art.length > 0) score += 15;
+
+            if (p.length && p.length > 0) score += 10;
+
+            // Recency of transition to Playing
+            let lastPlay = lastPlayTimestamps[key] || 0;
+            if (lastPlay > 0) {
+                let ageSeconds = (now - lastPlay) / 1000;
+                score += Math.max(0, 40 - ageSeconds);
+            }
+
+            return score;
+        }
+
+        function resolveBestPlayer() {
+            let list = root.players;
+            if (!list || list.length === 0) return null;
+
+            // If manual pinned player is still present in the list
+            if (root.manualPinnedPlayer) {
+                if (list.indexOf(root.manualPinnedPlayer) >= 0) {
+                    // Check if another player NEWLY started playing AFTER the user manually pinned this player
+                    let newlyStartedPlaying = null;
+                    for (let i = 0; i < list.length; ++i) {
+                        let p = list[i];
+                        if (p !== root.manualPinnedPlayer && (p.isPlaying || p.playbackState === MprisPlaybackState.Playing)) {
+                            let otherKey = getPlayerKey(p);
+                            let lastPlay = lastPlayTimestamps[otherKey] || 0;
+                            // Only switch away if this other player started playing AFTER the user's explicit choice!
+                            if (lastPlay > root.manualPinTimestamp) {
+                                newlyStartedPlaying = p;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!newlyStartedPlaying) {
+                        // User's manual choice holds!
+                        return root.manualPinnedPlayer;
+                    }
+
+                    // A different player newly started playing after the user pinned -> yield to the new playback
+                    root.manualPinnedPlayer = null;
+                } else {
+                    root.manualPinnedPlayer = null;
+                }
+            }
+
+            let best = list[0];
+            let bestScore = scorePlayer(best);
+
+            for (let i = 1; i < list.length; ++i) {
+                let candidate = list[i];
+                let s = scorePlayer(candidate);
+                if (s > bestScore) {
+                    best = candidate;
+                    bestScore = s;
+                }
+            }
+
+            return best;
+        }
+
+        function updateActivePlayer() {
+            let best = resolveBestPlayer();
+            if (best && root.trackedPlayer !== best) {
+                root.trackedPlayer = best;
+            } else if (!best && root.trackedPlayer !== null) {
+                root.trackedPlayer = null;
+            }
+        }
+
+        property MprisPlayer activePlayer: trackedPlayer ?? (players.length > 0 ? players[0] : null);
         signal trackChanged(reverse: bool);
 
         property bool __reverse: false;
@@ -61,7 +177,6 @@ Singleton {
             return true;
         }
 
-        // Original stuff from fox below
         Instantiator {
                 model: root.players;
 
@@ -70,49 +185,69 @@ Singleton {
                         target: modelData;
 
                         Component.onCompleted: {
-                                if (root.trackedPlayer == null || modelData.isPlaying) {
-                                        root.trackedPlayer = modelData;
+                                let key = root.getPlayerKey(modelData);
+                                if (modelData.isPlaying || modelData.playbackState === MprisPlaybackState.Playing) {
+                                        root.lastPlayTimestamps[key] = Date.now();
                                 }
+                                root.lastKnownPositions[key] = modelData.position || 0;
+                                root.updateActivePlayer();
                         }
 
                         Component.onDestruction: {
-                                if (root.trackedPlayer == null || !root.trackedPlayer.isPlaying) {
-                                        for (const player of root.players) {
-                                                if (player.playbackState.isPlaying) {
-                                                        root.trackedPlayer = player;
-                                                        break;
-                                                }
-                                        }
-
-                                        if (trackedPlayer == null && root.players.length != 0) {
-                                                trackedPlayer = root.players[0];
-                                        }
+                                if (root.manualPinnedPlayer === modelData) {
+                                        root.manualPinnedPlayer = null;
                                 }
+                                if (root.trackedPlayer === modelData) {
+                                        root.trackedPlayer = null;
+                                }
+                                root.updateActivePlayer();
+                        }
+
+                        function onIsPlayingChanged() {
+                                let key = root.getPlayerKey(modelData);
+                                if (modelData.isPlaying) {
+                                        root.lastPlayTimestamps[key] = Date.now();
+                                }
+                                root.updateActivePlayer();
                         }
 
                         function onPlaybackStateChanged() {
-                                if (root.trackedPlayer !== modelData && modelData.playbackState === MprisPlaybackState.Playing) {
-                    root.trackedPlayer = modelData;
-                }
+                                let key = root.getPlayerKey(modelData);
+                                if (modelData.playbackState === MprisPlaybackState.Playing) {
+                                        root.lastPlayTimestamps[key] = Date.now();
+                                }
+                                root.updateActivePlayer();
+                        }
+
+                        function onPositionChanged() {
+                                let key = root.getPlayerKey(modelData);
+                                let prevPos = root.lastKnownPositions[key] || 0;
+                                let currentPos = modelData.position || 0;
+                                if (Math.abs(currentPos - prevPos) >= 0.05) {
+                                        root.lastKnownPositions[key] = currentPos;
+                                        root.positionLastMoved[key] = Date.now();
+                                }
                         }
                 }
         }
 
-    // Watchdog to catch players that start playing without emitting a proper signal (common with KDE Connect/Web browsers)
+    // Watchdog to verify active playback timeline and catch state changes
     Timer {
         interval: 1000
         running: true
         repeat: true
         onTriggered: {
-            // If current player is NOT playing, look for one that IS
-            if (!root.trackedPlayer || root.trackedPlayer.playbackState !== MprisPlaybackState.Playing) {
-                for (const player of root.players) {
-                    if (player.playbackState === MprisPlaybackState.Playing) {
-                        root.trackedPlayer = player;
-                        return;
-                    }
+            let now = Date.now();
+            for (const player of root.players) {
+                let key = root.getPlayerKey(player);
+                let prevPos = root.lastKnownPositions[key] || 0;
+                let currentPos = player.position || 0;
+                if (Math.abs(currentPos - prevPos) >= 0.05) {
+                    root.lastKnownPositions[key] = currentPos;
+                    root.positionLastMoved[key] = now;
                 }
             }
+            root.updateActivePlayer();
         }
     }
 
@@ -196,7 +331,7 @@ Singleton {
         }
 
         function setActivePlayer(player: MprisPlayer) {
-                const targetPlayer = player ?? root.players[0];
+                const targetPlayer = player ?? (root.players.length > 0 ? root.players[0] : null);
                 console.log(`[Mpris] Active player ${targetPlayer} << ${activePlayer}`)
 
                 if (targetPlayer && this.activePlayer) {
@@ -206,7 +341,9 @@ Singleton {
                         this.__reverse = false;
                 }
 
-                this.trackedPlayer = targetPlayer;
+                root.manualPinTimestamp = Date.now();
+                root.manualPinnedPlayer = targetPlayer;
+                root.trackedPlayer = targetPlayer;
         }
 
         IpcHandler {

@@ -283,7 +283,7 @@ Item {
                     z: -1
                 }
 
-                Text {
+                StyledText {
                     id: leftValText
                     anchors.centerIn: parent
                     text: modelData.value
@@ -309,7 +309,7 @@ Item {
                     z: -1
                 }
 
-                Text {
+                StyledText {
                     id: rightLblText
                     anchors.centerIn: parent
                     text: modelData.label
@@ -356,7 +356,7 @@ Item {
                                                                               (Appearance.colors.colOnSurfaceVariant ?? Appearance.m3colors.m3onSurfaceVariant)
                     readonly property color dateColor: Appearance.colors.colOnSurfaceVariant ?? Appearance.m3colors.m3onSurfaceVariant
 
-                    Text {
+                    StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: parent.width
                         y: root.topPadding
@@ -369,7 +369,7 @@ Item {
                         elide: Text.ElideRight
                     }
 
-                    Text {
+                    StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: parent.width
                         y: root.topPadding + 20
@@ -391,7 +391,7 @@ Item {
                                            modelData.color).b, 0.58)
                     }
 
-                    Text {
+                    StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: parent.width
                         y: root.chartBottom + 10
@@ -431,7 +431,7 @@ Item {
         }
     }
 
-    Text {
+    StyledText {
         anchors.centerIn: parent
         visible: !root.hasData
         text: qsTr("Air quality data is unavailable")

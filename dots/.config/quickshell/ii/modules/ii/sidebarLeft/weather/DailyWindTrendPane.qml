@@ -204,7 +204,7 @@ Item {
                     readonly property real dayBarHeight: root.barHeight(modelData.daySpeed)
                     readonly property real nightBarHeight: root.barHeight(modelData.nightSpeed)
 
-                    Text {
+                    StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: root.topPadding
                         text: modelData.dayText
@@ -214,7 +214,7 @@ Item {
                         font.bold: modelData.emphasized
                     }
 
-                    Text {
+                    StyledText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: root.topPadding + 18
                         text: modelData.dateText
@@ -232,7 +232,7 @@ Item {
                         directionDegrees: modelData.dayDirection
                     }
 
-                    Text {
+                    StyledText {
                         visible: root.validNumber(modelData.daySpeed) && modelData.daySpeed > 0
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: root.topBarBaseY - parent.dayBarHeight - 28
@@ -264,7 +264,7 @@ Item {
                                        Qt.color(modelData.nightColor).b, 0.58)
                     }
 
-                    Text {
+                    StyledText {
                         visible: root.validNumber(modelData.nightSpeed) && modelData.nightSpeed > 0
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: root.bottomBarBaseY + parent.nightBarHeight + 8
@@ -310,7 +310,7 @@ Item {
         }
     }
 
-    Text {
+    StyledText {
         anchors.centerIn: parent
         visible: !root.hasData
         text: qsTr("Wind data is unavailable")

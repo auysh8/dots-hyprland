@@ -256,7 +256,7 @@ Scope {
                 focus: true
                 radius: Appearance.rounding.verylarge
                 color: Appearance.colors.colLayer0
-                border.width: 1
+                border.width: (Config.options?.appearance?.borderless ?? true) ? 0 : 1
                 border.color: Appearance.colors.colLayer0Border
 
                 scale: GlobalStates.desktopMenuOpen ? 1.0 : 0.95

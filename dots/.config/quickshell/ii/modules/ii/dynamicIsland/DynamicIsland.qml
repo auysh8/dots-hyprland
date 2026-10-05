@@ -64,23 +64,7 @@ Scope {
 
                 // Properties Shortcuts
                 readonly property var availablePlayers: MprisController.players
-                readonly property var effectiveActivePlayer: {
-                    let primary = MprisController.activePlayer;
-                    if (primary && (!primary.trackArtUrl || primary.trackArtUrl.length === 0)) {
-                        for (let i = 0; i < availablePlayers.length; ++i) {
-                            let p = availablePlayers[i];
-                            if (p && p.trackArtUrl && p.trackArtUrl.length > 0) {
-                                let t1 = (primary.trackTitle || "").toLowerCase();
-                                let t2 = (p.trackTitle || "").toLowerCase();
-                                if (t1.length > 0 && (t1.includes(t2) || t2.includes(t1) || p.isPlaying)) {
-                                    return p;
-                                }
-                            }
-                        }
-                    }
-                    return primary;
-                }
-                property var activePlayer: effectiveActivePlayer
+                property var activePlayer: MprisController.activePlayer
                 property bool hasMedia: activePlayer !== null
 
                 MediaArtColorContext {
@@ -120,8 +104,16 @@ Scope {
                 // Prevent startup triggers and hide island for 1s
                 property bool initialized: false
                 property bool manualExpanded: false
+                property string hudShape: "squircle" // "squircle", "circle", "clover", "puffy", "flower"
+                readonly property bool hasActiveMorph: Boolean((islandSatellite && islandSatellite.morphRunning) || (islandPrivacySatellite && islandPrivacySatellite.morphRunning))
+                readonly property bool isAttachingOrDetaching: Boolean(
+                    hasActiveMorph
+                    || (islandSatellite && islandSatellite.isAttachingOrDetaching)
+                    || (islandPrivacySatellite && islandPrivacySatellite.isAttachingOrDetaching)
+                    || (islandPill && (islandPill.recoilRunning || islandPill.satelliteExpandRunning))
+                )
                 readonly property bool islandHovered: triggerArea.containsMouse || islandHoverTracker.hovered || (islandSatellite && islandSatellite.hovered) || (islandPrivacySatellite && islandPrivacySatellite.hovered)
-                property bool islandVisible: !GlobalStates.overviewOpen && (islandHovered || hoverExitTimer.running || taskRevealTimer.running || manualExpanded || (!suppressAutomaticModes && (mode !== 0 || (!hasOpenWindow) || (hasOpenWindow && idleMon.isIdle))))
+                property bool islandVisible: !GlobalStates.overviewOpen && (Privacy.privacyActive || hasActiveMorph || (islandPrivacySatellite && islandPrivacySatellite.pendingAttach) || (islandSatellite && islandSatellite.pendingAttach) || islandHovered || hoverExitTimer.running || taskRevealTimer.running || manualExpanded || (!suppressAutomaticModes && (mode !== 0 || (!hasOpenWindow) || (hasOpenWindow && idleMon.isIdle))))
                 property bool expanded: manualExpanded && mode === 0 && !effectiveHasPopup
                 property bool storageWarningActive: false
                 // Keep the island visually separate from the screen edge.
@@ -224,6 +216,7 @@ Scope {
                 // Logic Controller
                 IslandLogic {
                     id: logic
+                    busyMorphing: islandContainer.hasActiveMorph
 
                     onBatteryEvent: (plugged) => {
                         if (islandContainer.suppressAutomaticModes)
@@ -280,6 +273,45 @@ Scope {
                     function clear(): void {
                         logic.clearQueue();
                     }
+
+                    function expand(pageKey: string): void {
+                        if (islandContainer.isAttachingOrDetaching) return;
+                        if (pageKey && pageKey.length > 0)
+                            islandContainer.expandedPageKey = pageKey;
+                        islandContainer.manualExpanded = true;
+                    }
+
+                    function collapse(): void {
+                        islandContainer.manualExpanded = false;
+                    }
+
+                    function setMode(modeNum: int): void {
+                        islandContainer.modeOverride = modeNum;
+                        modeTimer.restart();
+                    }
+
+                    function setBattery(percent: real, charging: bool, label: string): void {
+                        islandContainer.batterySource = "custom";
+                        islandContainer.customBatteryPercent = percent;
+                        islandContainer.customBatteryCharging = charging;
+                        islandContainer.customBatteryName = label;
+                        islandContainer.modeOverride = 4;
+                        modeTimer.restart();
+                    }
+
+                    function setHudShape(shapeName: string): void {
+                        islandContainer.hudShape = shapeName;
+                    }
+
+                    function toggleBreak(): void {
+                        Persistent.states.timer.pomodoro.isBreak = !Persistent.states.timer.pomodoro.isBreak;
+                        Persistent.states.timer.pomodoro.start = TimerService.getCurrentTimeInSeconds();
+                        TimerService.refreshPomodoro();
+                    }
+
+                    function togglePomodoro(): void {
+                        TimerService.togglePomodoro();
+                    }
                 }
 
                 Timer {
@@ -292,44 +324,57 @@ Scope {
 
                 // UI Triggers (Volume/Brightness)
                 Connections {
-                    function onVolumeChanged() {
-                        if (!islandContainer.initialized)
-                            return ;
-
-                        if (islandContainer.suppressAutomaticModes)
-                            return ;
+                    target: Audio
+                    function onValueChanged() {
+                        if (!islandContainer.initialized || islandContainer.suppressAutomaticModes)
+                            return;
 
                         var v = Audio.value;
                         if (isNaN(v) || v === undefined)
-                            return ;
+                            return;
 
                         // Suppress volume popup if Bluetooth popup is showing (ghost trigger on connect/disconnect)
                         if (islandContainer.hasPopup) {
                             var t = islandContainer.popupTitle.toLowerCase();
                             var m = islandContainer.popupMessage.toLowerCase();
                             if (t.includes("bluetooth") && (m.includes("connect") || m.includes("disconnect")))
-                                return ;
-
+                                return;
                         }
-                        // Snapshot current audio value before expanding
+                        islandContainer.lastVolume = Audio.value;
+                        islandContainer.modeOverride = 1;
+                        modeTimer.restart();
+                    }
+                }
+
+                Connections {
+                    target: Audio.sink ? Audio.sink.audio : null
+                    function onVolumeChanged() {
+                        if (!islandContainer.initialized || islandContainer.suppressAutomaticModes)
+                            return;
+
+                        var v = Audio.value;
+                        if (isNaN(v) || v === undefined)
+                            return;
+
+                        if (islandContainer.hasPopup) {
+                            var t = islandContainer.popupTitle.toLowerCase();
+                            var m = islandContainer.popupMessage.toLowerCase();
+                            if (t.includes("bluetooth") && (m.includes("connect") || m.includes("disconnect")))
+                                return;
+                        }
                         islandContainer.lastVolume = Audio.value;
                         islandContainer.modeOverride = 1;
                         modeTimer.restart();
                     }
 
                     function onMutedChanged() {
-                        if (!islandContainer.initialized)
-                            return ;
-
-                        if (islandContainer.suppressAutomaticModes)
-                            return ;
+                        if (!islandContainer.initialized || islandContainer.suppressAutomaticModes)
+                            return;
 
                         islandContainer.lastVolume = Audio.value;
                         islandContainer.modeOverride = 1;
                         modeTimer.restart();
                     }
-
-                    target: Audio.sink ? Audio.sink.audio : null
                 }
 
                 Connections {
@@ -446,7 +491,7 @@ Scope {
                 PillMorphSurface {
                     id: islandMorphSurface
                     anchors.fill: parent
-                    visible: islandSatellite && islandSatellite.morphProgress > 0.001 && islandSatellite.morphProgress < 0.999
+                    visible: islandContainer.mode === 0 && !islandContainer.expanded && islandSatellite && islandSatellite.morphProgress > 0.001 && islandSatellite.morphProgress < 0.999
                     opacity: visible ? 1.0 : 0.0
                     surfaceColor: (typeof islandBackground !== "undefined" && islandBackground) ? islandBackground.bgColor : Appearance.colors.colLayer0
 
@@ -464,7 +509,7 @@ Scope {
                 PillMorphSurface {
                     id: islandLeftMorphSurface
                     anchors.fill: parent
-                    visible: islandPrivacySatellite && islandPrivacySatellite.morphProgress > 0.001 && islandPrivacySatellite.morphProgress < 0.999
+                    visible: islandContainer.mode === 0 && !islandContainer.expanded && islandPrivacySatellite && islandPrivacySatellite.morphProgress > 0.001 && islandPrivacySatellite.morphProgress < 0.999
                     opacity: visible ? 1.0 : 0.0
                     surfaceColor: (typeof islandBackground !== "undefined" && islandBackground) ? islandBackground.bgColor : Appearance.colors.colLayer0
 
@@ -486,7 +531,17 @@ Scope {
                     id: islandPill
 
                     property int renderMode: islandContainer.mode
-                    readonly property real targetScale: islandContainer.islandVisible ? (islandContainer.islandHovered && !islandContainer.expanded && renderMode === 0 ? 1.06 : 1) : 0
+                    readonly property bool recoilRunning: Boolean(
+                        (detachRecoilAnim && detachRecoilAnim.running)
+                        || (attachRecoilAnim && attachRecoilAnim.running)
+                        || (leftDetachRecoilAnim && leftDetachRecoilAnim.running)
+                        || (leftAttachRecoilAnim && leftAttachRecoilAnim.running)
+                    )
+                    readonly property bool satelliteExpandRunning: Boolean(
+                        (expandFromSatelliteAnim && expandFromSatelliteAnim.running)
+                        || (expandFromLeftSatelliteAnim && expandFromLeftSatelliteAnim.running)
+                    )
+                    readonly property real targetScale: islandContainer.islandVisible ? (islandContainer.islandHovered && !islandContainer.expanded && !islandContainer.isAttachingOrDetaching && renderMode === 0 ? 1.06 : 1) : 0
                     readonly property bool renderActive: islandContainer.islandVisible || pillScaleAnim.running || pillWidthAnim.running || pillHeightAnim.running || scale > 0.01
                     // Track if we need to shake when mode 3 becomes visible
                     property bool pendingBadShake: false
@@ -515,23 +570,23 @@ Scope {
                     property real collapsedHeight: 36
                     property bool pomodoroActive: TimerService.pomodoroRunning || (TimerService.pomodoroSecondsLeft < TimerService.pomodoroLapDuration && TimerService.pomodoroSecondsLeft > 0)
                     property bool stopwatchActive: TimerService.stopwatchRunning || TimerService.stopwatchTime > 0
-                    property bool downloadActive: DownloadService.active
+                    property bool downloadActive: DownloadService.active || DownloadService.status === "completed" || DownloadService.status === "paused"
                     property bool timerActive: pomodoroActive || stopwatchActive
                     // Mode specific sizes
                     property real expandedWidth: {
                         if (islandPill.renderMode === 1 || islandPill.renderMode === 2)
-                            return 280; // Volume/Brightness
+                            return 310; // Volume/Brightness
                         if (islandPill.renderMode === 3)
-                            return 340; // Notification / Popup
+                            return 315; // Popup (Compact M3 Expressive)
                         if (islandPill.renderMode === 4)
-                            return 290; // Battery
+                            return 315; // Battery
                         return 370;
                     }
                     property real expandedHeight: {
                         if (islandPill.renderMode === 1 || islandPill.renderMode === 2)
                             return 52; // M3 Pill height
                         if (islandPill.renderMode === 3)
-                            return 60; // Popup (M3 Expressive)
+                            return 48; // Popup (Compact M3 Expressive)
                         if (islandPill.renderMode === 4)
                             return 56; // Battery
                         return 165;
@@ -1005,7 +1060,18 @@ Scope {
                             (islandContainer.popupCategory === "storage" && islandContainer.popupAction === "low")
                         )
 
-                        property color bgColor: isBadPopup ? ColorUtils.mix(Appearance.colors.colLayer0, Appearance.colors.colError, 0.85) : Appearance.colors.colLayer0
+                        readonly property bool isGoodPopup: islandContainer.hasPopup && (islandPill.renderMode === 3 || islandContainer.mode === 3) && (
+                            islandContainer.popupType === "good" ||
+                            (islandContainer.popupCategory === "battery" && islandContainer.popupAction === "charging") ||
+                            (islandContainer.popupCategory === "download" && islandContainer.popupAction === "complete") ||
+                            (islandContainer.popupCategory === "bluetooth" && islandContainer.popupAction === "connected")
+                        )
+
+                        property color bgColor: isBadPopup
+                            ? ColorUtils.mix(Appearance.colors.colLayer0, Appearance.colors.colError, 0.85)
+                            : (isGoodPopup
+                                ? ColorUtils.mix(Appearance.colors.colLayer0, (Appearance.m3colors.m3success || Appearance.colors.colPrimary), 0.85)
+                                : Appearance.colors.colLayer0)
                         property real cornerRadius: Math.min(height / 2, islandContainer.expanded ? 24 : 18)
 
                         Behavior on cornerRadius {
@@ -1015,19 +1081,14 @@ Scope {
                         anchors.fill: parent
                         radius: cornerRadius
                         color: bgColor
-                        opacity: (islandSatellite && islandSatellite.morphProgress > 0.001 && islandSatellite.morphProgress < 0.999) ? 0.0 : 1.0
-                        border.width: 1
-                        border.color: isBadPopup
-                            ? ColorUtils.applyAlpha(Appearance.colors.colError, 0.25)
-                            : (islandSatellite && islandSatellite.morphProgress > 0.001 && islandSatellite.morphProgress < 0.999)
-                                ? "transparent"
-                                : Appearance.colors.colLayer0Border
+                        readonly property bool isMorphing: ((islandSatellite && islandSatellite.morphProgress > 0.001 && islandSatellite.morphProgress < 0.999) || (islandPrivacySatellite && islandPrivacySatellite.morphProgress > 0.001 && islandPrivacySatellite.morphProgress < 0.999)) && islandContainer.mode === 0
+                        opacity: isMorphing ? 0.0 : 1.0
+                        border.width: 0
 
                         Behavior on bgColor {
                             ColorAnimation {
                                 duration: 200
                             }
-
                         }
 
 
@@ -1079,8 +1140,10 @@ Scope {
 
                         anchors.fill: parent
                         hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        enabled: !islandContainer.expanded && !islandContainer.isAttachingOrDetaching && islandContainer.mode === 0 && !islandContainer.effectiveHasPopup
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
+                            if (islandContainer.isAttachingOrDetaching) return;
                             if (islandContainer.mode === 0 && !islandContainer.effectiveHasPopup) {
                                 islandPill.openedFromSatellite = false;
                                 islandPill.openedFromLeftSatellite = false;
@@ -1200,8 +1263,12 @@ Scope {
                                                     required property int index
                                                     width: 2.4
                                                     radius: width / 2
-                                                    color: Appearance.colors.colPrimary
+                                                    color: dynamicMediaColorContext.pillColor || Appearance.colors.colPrimary
                                                     anchors.verticalCenter: parent.verticalCenter
+
+                                                    Behavior on color {
+                                                        ColorAnimation { duration: 350; easing.type: Easing.OutCubic }
+                                                    }
 
                                                     property real rawVal: {
                                                         const pts = islandPillVisualizer.points;
@@ -1219,8 +1286,12 @@ Scope {
                                             text: "pause"
                                             iconSize: 14
                                             fill: 1
-                                            color: Appearance.colors.colOnLayer0
-                                            opacity: 0.6
+                                            color: dynamicMediaColorContext.pillColor || Appearance.colors.colOnLayer0
+                                            opacity: 0.75
+
+                                            Behavior on color {
+                                                ColorAnimation { duration: 350; easing.type: Easing.OutCubic }
+                                            }
                                         }
                                     }
                                 }
@@ -1242,243 +1313,308 @@ Scope {
 
                         }
 
-                        // Popup Mode Content (Material 3 Expressive Alert Pill)
+                        // Popup Mode Content (Material 3 Compact Alert Pill)
                         Loader {
                             active: islandPill.renderActive && islandPill.renderMode === 3
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 14
-                            anchors.topMargin: 8
-                            anchors.bottomMargin: 8
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 12
+                            anchors.topMargin: 6
+                            anchors.bottomMargin: 6
 
                             sourceComponent: RowLayout {
-                                spacing: 12
+                                id: alertRow
+                                spacing: 10
 
                                 readonly property bool isBad: islandBackground.isBadPopup
+                                readonly property bool isGood: islandBackground.isGoodPopup
 
-                                // Determine shape based on severity/category
-                                readonly property int iconShape: {
-                                    if (isBad || islandContainer.popupType === "bad")
-                                        return MaterialShape.Shape.Cookie4Sided;
-                                    if (islandContainer.popupAction === "complete" || islandContainer.popupType === "good")
-                                        return MaterialShape.Shape.VerySunny;
-                                    return MaterialShape.Shape.Square; // Squirclish rounded in M3
-                                }
+                                // Direct high-contrast tonal pairs matching OtherPopup.qml & ReloadPopup.qml
+                                readonly property color bgBad: "#ffe99195"
+                                readonly property color bgGood: "#ffD1E8D5"
+                                readonly property color textBad: "#ff93000A"
+                                readonly property color textGood: "#ff0C1F13"
 
-                                // Theme colors for Icon container — per-category M3 Fixed color matrix
-                                // All badges use light container + dark icon for visual consistency
                                 readonly property color containerColor: {
-                                    // Error / bad → light pink badge (colError is the semantic accent, bright on surface)
                                     if (isBad || islandContainer.popupType === "bad")
-                                        return Appearance.colors.colError;
-                                    // Success / good / download / pomodoro → light mint badge
-                                    if (islandContainer.popupType === "good" ||
-                                        islandContainer.popupCategory === "download" ||
-                                        islandContainer.popupCategory === "pomodoro")
-                                        return Appearance.m3colors.m3success;
-                                    // Bluetooth / wifi → secondary fixed (cool neutral cream)
-                                    if (islandContainer.popupCategory === "bluetooth" ||
-                                        islandContainer.popupCategory === "wifi")
-                                        return Appearance.m3colors.m3secondaryFixed;
-                                    // Media / notification / message / mail → primary fixed (warm cream)
-                                    if (islandContainer.popupCategory === "media" ||
-                                        islandContainer.popupCategory === "notification" ||
-                                        islandContainer.popupCategory === "message" ||
-                                        islandContainer.popupCategory === "mail")
-                                        return Appearance.m3colors.m3primaryFixed;
-                                    // Clipboard / screenshot / update / keyboard → tertiary fixed (warm cream)
-                                    if (islandContainer.popupCategory === "clipboard" ||
-                                        islandContainer.popupCategory === "screenshot" ||
-                                        islandContainer.popupCategory === "update" ||
-                                        islandContainer.popupCategory === "keyboard")
-                                        return Appearance.m3colors.m3tertiaryFixed;
-                                    // Battery charging in popup form → light mint
-                                    if (islandContainer.popupCategory === "battery" &&
-                                        islandContainer.popupAction === "charging")
-                                        return Appearance.m3colors.m3success;
-                                    // Default → primary fixed (vibrant, always readable)
-                                    return Appearance.m3colors.m3primaryFixed;
+                                        return bgBad;
+                                    if (isGood)
+                                        return bgGood;
+                                    if (islandContainer.popupCategory === "bluetooth" || islandContainer.popupCategory === "wifi")
+                                        return Appearance.colors.colSecondaryContainer;
+                                    if (islandContainer.popupCategory === "clipboard" || islandContainer.popupCategory === "screenshot")
+                                        return Appearance.colors.colTertiaryContainer;
+                                    return Appearance.colors.colSurfaceContainerHigh;
                                 }
 
-                                readonly property color onContainerColor: {
-                                    // Dark red icon on light pink badge
+                                readonly property color iconColor: {
                                     if (isBad || islandContainer.popupType === "bad")
-                                        return Appearance.colors.colOnError;
-                                    // Dark green icon on light mint badge
-                                    if (islandContainer.popupType === "good" ||
-                                        islandContainer.popupCategory === "download" ||
-                                        islandContainer.popupCategory === "pomodoro")
-                                        return Appearance.m3colors.m3onSuccess;
-                                    if (islandContainer.popupCategory === "bluetooth" ||
-                                        islandContainer.popupCategory === "wifi")
-                                        return Appearance.m3colors.m3onSecondaryFixed;
-                                    if (islandContainer.popupCategory === "media" ||
-                                        islandContainer.popupCategory === "notification" ||
-                                        islandContainer.popupCategory === "message" ||
-                                        islandContainer.popupCategory === "mail")
-                                        return Appearance.m3colors.m3onPrimaryFixed;
-                                    if (islandContainer.popupCategory === "clipboard" ||
-                                        islandContainer.popupCategory === "screenshot" ||
-                                        islandContainer.popupCategory === "update" ||
-                                        islandContainer.popupCategory === "keyboard")
-                                        return Appearance.m3colors.m3onTertiaryFixed;
-                                    if (islandContainer.popupCategory === "battery" &&
-                                        islandContainer.popupAction === "charging")
-                                        return Appearance.m3colors.m3onSuccess;
-                                    return Appearance.m3colors.m3onPrimaryFixed;
+                                        return textBad;
+                                    if (isGood)
+                                        return textGood;
+                                    if (islandContainer.popupCategory === "bluetooth" || islandContainer.popupCategory === "wifi")
+                                        return Appearance.colors.colOnSecondaryContainer;
+                                    if (islandContainer.popupCategory === "clipboard" || islandContainer.popupCategory === "screenshot")
+                                        return Appearance.colors.colOnTertiaryContainer;
+                                    return Appearance.colors.colOnSurface;
+                                }
+
+                                readonly property color badgeBgColor: {
+                                    if (isBad || islandContainer.popupType === "bad")
+                                        return bgBad;
+                                    if (isGood)
+                                        return bgGood;
+                                    if (islandContainer.popupCategory === "bluetooth" || islandContainer.popupCategory === "wifi")
+                                        return Appearance.colors.colSecondaryContainer;
+                                    if (islandContainer.popupCategory === "clipboard" || islandContainer.popupCategory === "screenshot")
+                                        return Appearance.colors.colTertiaryContainer;
+                                    return Appearance.colors.colSurfaceContainerHighest;
+                                }
+
+                                readonly property color badgeTextColor: {
+                                    if (isBad || islandContainer.popupType === "bad")
+                                        return textBad;
+                                    if (isGood)
+                                        return textGood;
+                                    if (islandContainer.popupCategory === "bluetooth" || islandContainer.popupCategory === "wifi")
+                                        return Appearance.colors.colOnSecondaryContainer;
+                                    if (islandContainer.popupCategory === "clipboard" || islandContainer.popupCategory === "screenshot")
+                                        return Appearance.colors.colOnTertiaryContainer;
+                                    return Appearance.colors.colOnSurface;
                                 }
 
                                 // Contextual badge string
                                 readonly property string badgeText: {
-                                    if (islandContainer.popupCategory === "microphone" && islandContainer.popupAction === "muted")
-                                        return "MUTED";
-                                    if (islandContainer.popupCategory === "battery" && islandContainer.popupAction === "low")
-                                        return "LOW";
-                                    if (islandContainer.popupCategory === "battery" && islandContainer.popupAction === "charging")
-                                        return "CHARGING";
-                                    if (islandContainer.popupCategory === "storage" && islandContainer.popupAction === "low")
-                                        return "WARNING";
-                                    if (islandContainer.popupCategory === "download" && islandContainer.popupAction === "complete")
-                                        return "DONE";
-                                    if (islandContainer.popupCategory === "screenshot")
-                                        return "SAVED";
-                                    return "";
+                                    if (islandContainer.popupCategory === "microphone")
+                                        return islandContainer.popupAction === "muted" ? "MUTED" : "ACTIVE";
+                                    if (islandContainer.popupCategory === "volume")
+                                        return islandContainer.popupAction === "muted" ? "MUTED" : "VOLUME";
+                                    if (islandContainer.popupCategory === "battery") {
+                                        if (islandContainer.popupAction === "low") return "LOW";
+                                        if (islandContainer.popupAction === "charging") return "CHARGING";
+                                        return "BATTERY";
+                                    }
+                                    if (islandContainer.popupCategory === "wifi")
+                                        return islandContainer.popupAction === "disconnected" ? "OFF" : "CONNECTED";
+                                    if (islandContainer.popupCategory === "bluetooth") {
+                                        if (islandContainer.popupAction === "connected") return "CONNECTED";
+                                        if (islandContainer.popupAction === "disconnected") return "OFF";
+                                        return "BLUETOOTH";
+                                    }
+                                    if (islandContainer.popupCategory === "download")
+                                        return islandContainer.popupAction === "complete" ? "DONE" : "DOWNLOADING";
+                                    if (islandContainer.popupCategory === "screenshot") return "SAVED";
+                                    if (islandContainer.popupCategory === "clipboard") return "COPIED";
+                                    if (islandContainer.popupCategory === "storage" && islandContainer.popupAction === "low") return "STORAGE";
+                                    if (islandContainer.popupCategory === "pomodoro")
+                                        return islandContainer.popupAction === "complete" ? "COMPLETE" : (islandContainer.popupAction === "break" ? "BREAK" : "FOCUS");
+                                    if (isBad || islandContainer.popupType === "bad") return "ALERT";
+                                    if (islandContainer.popupType === "good") return "OK";
+                                    return islandContainer.popupAction ? islandContainer.popupAction.toUpperCase() : "";
                                 }
 
-                                // 1. M3 Expressive Icon Container (42x42)
+                                // 1. Compact Tactile Squircle Icon / Album Art Container (32x32, radius: 10, borderless)
                                 Item {
-                                    Layout.preferredWidth: 42
-                                    Layout.preferredHeight: 42
+                                    Layout.preferredWidth: 32
+                                    Layout.preferredHeight: 32
                                     Layout.alignment: Qt.AlignVCenter
 
-                                    MaterialShape {
-                                        id: m3IconShape
+                                    scale: popupMouseArea.pressed ? 0.92 : (popupMouseArea.containsMouse ? 1.05 : 1.0)
+                                    Behavior on scale {
+                                        NumberAnimation { duration: 150; easing.type: Easing.OutBack }
+                                    }
+
+                                    Rectangle {
+                                        id: popupIconBox
                                         anchors.fill: parent
-                                        implicitSize: 42
-                                        shape: iconShape
+                                        radius: 10
                                         color: containerColor
+                                        clip: true
 
                                         Behavior on color {
                                             ColorAnimation { duration: 200 }
                                         }
-                                    }
 
-                                    MaterialSymbol {
-                                        anchors.centerIn: parent
-                                        iconSize: 22
-                                        fill: 1
-                                        color: onContainerColor
-                                        text: {
-                                            switch (islandContainer.popupCategory) {
-                                            case "screenshot":
-                                                return "screenshot";
-                                            case "download":
-                                                return islandContainer.popupAction === "complete" ? "download_done" : "download";
-                                            case "clipboard":
-                                                return "content_paste";
-                                            case "media":
-                                                return "music_note";
-                                            case "microphone":
-                                                return islandContainer.popupAction === "muted" ? "mic_off" : "mic";
-                                            case "volume":
-                                                return islandContainer.popupAction === "muted" ? "volume_off" : "volume_up";
-                                            case "wifi":
-                                                return islandContainer.popupAction === "disconnected" ? "wifi_off" : "wifi";
-                                            case "bluetooth":
-                                                if (islandContainer.popupAction === "connected")
-                                                    return "bluetooth_connected";
-                                                if (islandContainer.popupAction === "disconnected")
-                                                    return "bluetooth_disabled";
-                                                return "bluetooth";
-                                            case "battery":
-                                                if (islandContainer.popupAction === "charging")
-                                                    return "battery_charging_full";
-                                                if (islandContainer.popupAction === "low")
-                                                    return "battery_alert";
-                                                return "battery_std";
-                                            case "pomodoro":
-                                                if (islandContainer.popupAction === "break")
-                                                    return "coffee";
-                                                if (islandContainer.popupAction === "complete")
-                                                    return "check_circle";
-                                                return "timer";
-                                            case "brightness":
-                                                return "brightness_6";
-                                            case "notification":
-                                                return "notifications";
-                                            case "message":
-                                                return "message";
-                                            case "mail":
-                                                return "mail";
-                                            case "update":
-                                                return "update";
-                                            case "storage":
-                                                return "storage";
-                                            case "keyboard":
-                                                return "keyboard";
-                                            default:
-                                                if (islandContainer.popupType === "bad")
-                                                    return "warning";
-                                                if (islandContainer.popupType === "good")
-                                                    return "check_circle";
-                                                return "info";
+                                        layer.enabled: islandContainer.popupCategory === "media" && popupArtImage.visible
+                                        layer.effect: OpacityMask {
+                                            maskSource: Rectangle {
+                                                width: popupIconBox.width
+                                                height: popupIconBox.height
+                                                radius: popupIconBox.radius
                                             }
                                         }
 
-                                        Behavior on color {
-                                            ColorAnimation { duration: 200 }
+                                        Image {
+                                            id: popupArtImage
+                                            anchors.fill: parent
+                                            source: {
+                                                if (islandContainer.popupCategory !== "media") return "";
+                                                let p = dynamicMediaColorContext.displayedArtFilePath;
+                                                if (!p && MprisController.activeTrack && MprisController.activeTrack.artUrl) {
+                                                    p = MprisController.activeTrack.artUrl;
+                                                }
+                                                if (!p) return "";
+                                                return (p.startsWith("file://") || p.startsWith("http")) ? p : ("file://" + p);
+                                            }
+                                            fillMode: Image.PreserveAspectCrop
+                                            visible: islandContainer.popupCategory === "media" && status === Image.Ready && source != ""
+                                            asynchronous: true
                                         }
+
+                                        MaterialSymbol {
+                                            anchors.centerIn: parent
+                                            iconSize: 20
+                                            fill: 1
+                                            color: iconColor
+                                            visible: !popupArtImage.visible
+                                            text: {
+                                                switch (islandContainer.popupCategory) {
+                                                case "screenshot":
+                                                    return "screenshot";
+                                                case "download":
+                                                    return islandContainer.popupAction === "complete" ? "download_done" : "download";
+                                                case "clipboard":
+                                                    return "content_paste";
+                                                case "media":
+                                                    return "music_note";
+                                                case "microphone":
+                                                    return islandContainer.popupAction === "muted" ? "mic_off" : "mic";
+                                                case "volume":
+                                                    return islandContainer.popupAction === "muted" ? "volume_off" : "volume_up";
+                                                case "wifi":
+                                                    return islandContainer.popupAction === "disconnected" ? "wifi_off" : "wifi";
+                                                case "bluetooth":
+                                                    if (islandContainer.popupAction === "connected")
+                                                        return "bluetooth_connected";
+                                                    if (islandContainer.popupAction === "disconnected")
+                                                        return "bluetooth_disabled";
+                                                    return "bluetooth";
+                                                case "battery":
+                                                    if (islandContainer.popupAction === "charging")
+                                                        return "battery_charging_full";
+                                                    if (islandContainer.popupAction === "low")
+                                                        return "battery_alert";
+                                                    return "battery_std";
+                                                case "pomodoro":
+                                                    if (islandContainer.popupAction === "break")
+                                                        return "coffee";
+                                                    if (islandContainer.popupAction === "complete")
+                                                        return "check_circle";
+                                                    return "timer";
+                                                case "brightness":
+                                                    return "brightness_6";
+                                                case "notification":
+                                                    return "notifications";
+                                                case "message":
+                                                    return "message";
+                                                case "mail":
+                                                    return "mail";
+                                                case "update":
+                                                    return "update";
+                                                case "storage":
+                                                    return "storage";
+                                                case "keyboard":
+                                                    return "keyboard";
+                                                default:
+                                                    if (islandContainer.popupType === "bad")
+                                                        return "warning";
+                                                    if (islandContainer.popupType === "good")
+                                                        return "check_circle";
+                                                    return "info";
+                                                }
+                                            }
+
+                                            Behavior on color {
+                                                ColorAnimation { duration: 200 }
+                                            }
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: popupMouseArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: modeTimer.restart()
                                     }
                                 }
 
-                                // 2. Metadata & Text Block
+                                // 2. Dynamic Text Layout: Two-Line for Media, Single-Line for System Alerts
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     Layout.alignment: Qt.AlignVCenter
-                                    spacing: 2
+                                    spacing: 1
 
-                                    // Title Row with Contextual Badge
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
+                                    readonly property bool isMedia: islandContainer.popupCategory === "media"
 
-                                        StyledText {
-                                            text: islandContainer.popupTitle
-                                            color: isBad ? (Appearance.m3colors.m3onErrorContainer || Appearance.colors.colOnErrorContainer || Appearance.colors.colOnLayer0) : Appearance.colors.colOnLayer0
-                                            font.pixelSize: Appearance.font.pixelSize.normal
-                                            font.weight: Font.Bold
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true
+                                    readonly property string resolvedTitle: {
+                                        if (!isMedia) return islandContainer.popupTitle;
+                                        if (islandContainer.popupTitle === "Now Playing" && islandContainer.popupMessage.length > 0) {
+                                            if (islandContainer.popupMessage.includes(" • "))
+                                                return islandContainer.popupMessage.split(" • ")[0].trim();
+                                            return islandContainer.popupMessage.trim();
                                         }
-
-                                        // Mini Tonal Badge
-                                        Rectangle {
-                                            visible: badgeText !== ""
-                                            Layout.alignment: Qt.AlignVCenter
-                                            implicitHeight: 18
-                                            implicitWidth: badgeLabel.implicitWidth + 12
-                                            radius: 9
-                                            color: containerColor
-
-                                            StyledText {
-                                                id: badgeLabel
-                                                anchors.centerIn: parent
-                                                text: badgeText
-                                                font.pixelSize: 9
-                                                font.weight: Font.Bold
-                                                color: onContainerColor
-                                            }
-                                        }
+                                        if (islandContainer.popupTitle.length > 0)
+                                            return islandContainer.popupTitle;
+                                        return (MprisController.activeTrack && MprisController.activeTrack.title) ? MprisController.activeTrack.title : Translation.tr("Now Playing");
                                     }
 
-                                    // Subtitle / Message Text
+                                    // Secondary subtitle is strictly reserved for Media (Artist/Channel) to prevent duplicate text on badges
+                                    readonly property string resolvedSubtitle: {
+                                        if (!isMedia) return "";
+                                        if (islandContainer.popupTitle === "Now Playing" && islandContainer.popupMessage.includes(" • ")) {
+                                            return islandContainer.popupMessage.split(" • ")[1].trim();
+                                        }
+                                        if (islandContainer.popupMessage.length > 0)
+                                            return islandContainer.popupMessage.trim();
+                                        return (MprisController.activeTrack && MprisController.activeTrack.artist) ? MprisController.activeTrack.artist : "";
+                                    }
+
                                     StyledText {
-                                        text: islandContainer.popupMessage
-                                        color: isBad ? Appearance.colors.colError : Appearance.colors.colOnLayer0
-                                        font.pixelSize: Appearance.font.pixelSize.small
-                                        opacity: isBad ? 0.9 : 0.65
-                                        elide: Text.ElideRight
                                         Layout.fillWidth: true
+                                        text: parent.resolvedTitle
+                                        color: Appearance.colors.colOnLayer0
+                                        font.pixelSize: parent.isMedia ? 13 : Appearance.font.pixelSize.normal
+                                        font.weight: Font.Bold
+                                        elide: Text.ElideRight
+                                    }
+
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        visible: parent.resolvedSubtitle !== ""
+                                        text: parent.resolvedSubtitle
+                                        color: Appearance.colors.colOnSurfaceVariant
+                                        opacity: 0.78
+                                        font.pixelSize: 11
+                                        font.weight: Font.Medium
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                // 3. Capsule Action Badge
+                                Rectangle {
+                                    visible: badgeText !== ""
+                                    Layout.alignment: Qt.AlignVCenter
+                                    implicitHeight: 22
+                                    implicitWidth: badgeLabel.implicitWidth + 14
+                                    radius: 11
+                                    color: badgeBgColor
+
+                                    StyledText {
+                                        id: badgeLabel
+                                        anchors.centerIn: parent
+                                        text: badgeText
+                                        font.pixelSize: 10
+                                        font.weight: Font.Bold
+                                        font.letterSpacing: 0.5
+                                        color: badgeTextColor
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: modeTimer.restart()
                                     }
                                 }
                             }
@@ -1581,6 +1717,13 @@ Scope {
                             spacing: 6
                             onActivePagesChanged: Qt.callLater(syncSwipeToSavedPage)
 
+                            Connections {
+                                target: islandContainer
+                                function onExpandedPageKeyChanged() {
+                                    expandedContent.syncSwipeToSavedPage();
+                                }
+                            }
+
                             // Page Components
                             Component {
                                 id: privacyPage
@@ -1644,7 +1787,7 @@ Scope {
                                 function getPageIcon(key) {
                                     if (key === "idle") return "schedule";
                                     if (key === "media") return "music_note";
-                                    if (key === "pomodoro") return "hourglass_top";
+                                    if (key === "pomodoro") return TimerService.pomodoroBreak ? "coffee" : "local_fire_department";
                                     if (key === "stopwatch") return "timer";
                                     if (key === "download") return "download";
                                     if (key === "privacy") return Privacy.camActive ? "videocam" : "mic";
@@ -1654,7 +1797,7 @@ Scope {
                                 function getPageLabel(key) {
                                     if (key === "idle") return "Clock";
                                     if (key === "media") return "Media";
-                                    if (key === "pomodoro") return "Focus";
+                                    if (key === "pomodoro") return TimerService.pomodoroBreak ? "Break" : "Focus";
                                     if (key === "stopwatch") return "Stopwatch";
                                     if (key === "download") return "Downloads";
                                     if (key === "privacy") return "Privacy";
@@ -1664,9 +1807,9 @@ Scope {
                                 function getPageContainerColor(key) {
                                     if (key === "idle") return Appearance.colors.colPrimaryContainer;
                                     if (key === "media") return dynamicMediaColorContext.pillColor || Appearance.colors.colPrimaryContainer;
-                                    if (key === "pomodoro") return TimerService.pomodoroBreak ? Appearance.colors.colSecondaryContainer : Appearance.colors.colErrorContainer;
+                                    if (key === "pomodoro") return TimerService.pomodoroBreak ? Appearance.colors.colSecondaryContainer : Appearance.colors.colTertiaryContainer;
                                     if (key === "stopwatch") return Appearance.colors.colTertiaryContainer;
-                                    if (key === "download") return Appearance.colors.colSecondaryContainer;
+                                    if (key === "download") return (DownloadService.status === "completed") ? Appearance.m3colors.m3successContainer : Appearance.colors.colPrimaryContainer;
                                     if (key === "privacy") return Privacy.camActive ? Appearance.m3colors.m3successContainer : Appearance.colors.colTertiaryContainer;
                                     return Appearance.colors.colPrimaryContainer;
                                 }
@@ -1674,9 +1817,9 @@ Scope {
                                 function getPageOnContainerColor(key) {
                                     if (key === "idle") return Appearance.colors.colOnPrimaryContainer;
                                     if (key === "media") return dynamicMediaColorContext.pillContentColor || Appearance.colors.colOnPrimaryContainer;
-                                    if (key === "pomodoro") return TimerService.pomodoroBreak ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnErrorContainer;
+                                    if (key === "pomodoro") return TimerService.pomodoroBreak ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnTertiaryContainer;
                                     if (key === "stopwatch") return Appearance.colors.colOnTertiaryContainer;
-                                    if (key === "download") return Appearance.colors.colOnSecondaryContainer;
+                                    if (key === "download") return (DownloadService.status === "completed") ? Appearance.m3colors.m3onSuccessContainer : Appearance.colors.colOnPrimaryContainer;
                                     if (key === "privacy") return Privacy.camActive ? Appearance.m3colors.m3onSuccessContainer : Appearance.colors.colOnTertiaryContainer;
                                     return Appearance.colors.colOnPrimaryContainer;
                                 }
@@ -1812,42 +1955,45 @@ Scope {
 
                     }
 
-                    // Volume Content (M3 Pill Slider)
+                    // =========================================================================
+                    // Volume Content (Tactile Squircle Mute Button + Slider + Percentage Badge)
+                    // =========================================================================
                     Loader {
                         active: islandPill.renderActive && islandPill.renderMode === 1
                         anchors.fill: parent
                         anchors.leftMargin: 10
-                        anchors.rightMargin: 14
+                        anchors.rightMargin: 10
 
                         sourceComponent: RowLayout {
-                            spacing: 10
+                            spacing: 8
 
                             readonly property bool isMuted: Audio.sink && Audio.sink.audio && Audio.sink.audio.muted
-                            readonly property color containerColor: isMuted ? Appearance.colors.colError : Appearance.m3colors.m3primaryFixed
-                            readonly property color onContainerColor: isMuted ? Appearance.colors.colOnError : Appearance.m3colors.m3onPrimaryFixed
+                            readonly property color containerColor: isMuted ? Appearance.colors.colErrorContainer : Appearance.colors.colPrimaryContainer
+                            readonly property color iconColor: isMuted ? Appearance.colors.colError : Appearance.colors.colPrimary
 
-                            // 1. Tactile Squircle Icon Box (38x38) - Morphs to Cookie when muted
+                            // 1. Tactile Squircle Mute Button with Spring Click Feedback
                             Item {
                                 Layout.preferredWidth: 38
                                 Layout.preferredHeight: 38
                                 Layout.alignment: Qt.AlignVCenter
 
-                                MaterialShape {
-                                    anchors.fill: parent
-                                    implicitSize: 38
-                                    shape: isMuted ? MaterialShape.Shape.Cookie4Sided : MaterialShape.Shape.Square
-                                    color: containerColor
+                                scale: muteMouseArea.pressed ? 0.92 : (muteMouseArea.containsMouse ? 1.05 : 1.0)
+                                Behavior on scale {
+                                    NumberAnimation { duration: 150; easing.type: Easing.OutBack }
+                                }
 
-                                    Behavior on color {
-                                        ColorAnimation { duration: 200 }
-                                    }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 12
+                                    color: containerColor
+                                    Behavior on color { ColorAnimation { duration: 200 } }
                                 }
 
                                 MaterialSymbol {
                                     anchors.centerIn: parent
-                                    iconSize: 20
+                                    iconSize: 22
                                     fill: 1
-                                    color: onContainerColor
+                                    color: iconColor
                                     text: {
                                         if (isMuted) return "volume_off";
                                         if (Audio.value > 0.5) return "volume_up";
@@ -1859,10 +2005,23 @@ Scope {
                                         ColorAnimation { duration: 200 }
                                     }
                                 }
+
+                                MouseArea {
+                                    id: muteMouseArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (Audio.sink && Audio.sink.audio)
+                                            Audio.sink.audio.muted = !Audio.sink.audio.muted;
+                                        modeTimer.restart();
+                                    }
+                                }
                             }
 
-                            // 2. M3 Thick Pill Slider
+                            // 2. M3 Pill Slider (Configuration.S)
                             StyledSlider {
+                                id: volumeSlider
                                 Layout.fillWidth: true
                                 Layout.alignment: Qt.AlignVCenter
                                 configuration: StyledSlider.Configuration.S
@@ -1871,69 +2030,148 @@ Scope {
                                 onMoved: {
                                     if (Audio.sink && Audio.sink.audio)
                                         Audio.sink.audio.volume = value;
+                                    modeTimer.restart();
+                                }
+                                onPressedChanged: {
+                                    if (pressed) modeTimer.restart();
                                 }
                                 highlightColor: isMuted ? Appearance.colors.colError : Appearance.colors.colPrimary
                             }
 
-                            // 3. Bold Percentage
-                            StyledText {
-                                text: {
-                                    var v = Audio.value;
-                                    return (isNaN(v) || v === undefined ? 0 : Math.round(v * 100)) + "%";
+                            // 3. Numeric Percentage Badge
+                            Item {
+                                Layout.preferredWidth: isMuted ? 56 : 46
+                                Layout.preferredHeight: 26
+                                Layout.alignment: Qt.AlignVCenter
+
+                                Behavior on Layout.preferredWidth {
+                                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
                                 }
-                                color: isMuted ? Appearance.colors.colError : Appearance.colors.colOnLayer0
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                font.weight: Font.Bold
-                                Layout.preferredWidth: 38
-                                horizontalAlignment: Text.AlignRight
+
+                                scale: badgeMouseArea.pressed ? 0.92 : (badgeMouseArea.containsMouse ? 1.05 : 1.0)
+                                Behavior on scale {
+                                    NumberAnimation { duration: 150; easing.type: Easing.OutBack }
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 13
+                                    color: isMuted
+                                        ? Appearance.colors.colErrorContainer
+                                        : (badgeMouseArea.containsMouse ? Appearance.colors.colSurfaceContainerHighest : Appearance.colors.colSurfaceContainerHigh)
+
+                                    Behavior on color {
+                                        ColorAnimation { duration: 180 }
+                                    }
+
+                                    StyledText {
+                                        anchors.centerIn: parent
+                                        text: isMuted ? "MUTED" : (Math.round((Audio.value || 0) * 100) + "%")
+                                        font.family: Appearance.font.family.numbers
+                                        font.features: { "tnum": 1 }
+                                        font.pixelSize: isMuted ? 10 : Appearance.font.pixelSize.smaller
+                                        font.weight: Font.Bold
+                                        color: isMuted ? Appearance.colors.colError : Appearance.colors.colPrimary
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: badgeMouseArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (Audio.sink && Audio.sink.audio)
+                                            Audio.sink.audio.muted = !Audio.sink.audio.muted;
+                                        modeTimer.restart();
+                                    }
+                                }
                             }
                         }
                     }
 
-                    // Brightness Content (M3 Pill Slider)
+                    // =========================================================================
+                    // Brightness Content (Tactile Sunburst Squircle + Slider + Percentage Badge)
+                    // =========================================================================
                     Loader {
                         active: islandPill.renderActive && islandPill.renderMode === 2
                         anchors.fill: parent
                         anchors.leftMargin: 10
-                        anchors.rightMargin: 14
+                        anchors.rightMargin: 10
 
                         sourceComponent: RowLayout {
-                            spacing: 10
+                            spacing: 8
 
-                            // 1. Tactile Squircle Icon Box (38x38)
+                            readonly property real bVal: (Brightness.monitors.length > 0 && Brightness.monitors[0]) ? Math.max(0.0, Math.min(1.0, Brightness.monitors[0].brightness)) : 0.5
+
+                            // 1. Tactile Squircle Brightness Button with Rotating Sun & Preset Cycling
                             Item {
                                 Layout.preferredWidth: 38
                                 Layout.preferredHeight: 38
                                 Layout.alignment: Qt.AlignVCenter
 
-                                MaterialShape {
-                                    anchors.fill: parent
-                                    implicitSize: 38
-                                    shape: MaterialShape.Shape.Square
-                                    color: Appearance.m3colors.m3tertiaryFixed
+                                scale: brightMouseArea.pressed ? 0.92 : (brightMouseArea.containsMouse ? 1.05 : 1.0)
+                                Behavior on scale {
+                                    NumberAnimation { duration: 150; easing.type: Easing.OutBack }
+                                }
 
-                                    Behavior on color {
-                                        ColorAnimation { duration: 200 }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 12
+                                    color: Appearance.colors.colPrimaryContainer
+                                    Behavior on color { ColorAnimation { duration: 200 } }
+                                }
+
+                                Item {
+                                    anchors.centerIn: parent
+                                    width: 32
+                                    height: 32
+                                    rotation: 180 * bVal
+
+                                    Behavior on rotation {
+                                        NumberAnimation { duration: 380; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+                                    }
+
+                                    MaterialSymbol {
+                                        anchors.centerIn: parent
+                                        renderType: Text.NativeRendering
+                                        fill: 1
+                                        color: Appearance.colors.colPrimary
+                                        text: "light_mode"
+                                        iconSize: 26
+
+                                        Behavior on iconSize {
+                                            NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
+                                        }
                                     }
                                 }
 
-                                MaterialSymbol {
-                                    anchors.centerIn: parent
-                                    iconSize: 20
-                                    fill: 1
-                                    color: Appearance.m3colors.m3onTertiaryFixed
-                                    text: {
-                                        var val = 0;
-                                        if (Brightness.monitors.length > 0) val = Brightness.monitors[0].brightness;
-                                        if (val > 0.6) return "brightness_high";
-                                        if (val > 0.3) return "brightness_medium";
-                                        return "brightness_low";
+                                MouseArea {
+                                    id: brightMouseArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (Brightness.monitors.length > 0) {
+                                            var cur = Brightness.monitors[0].brightness;
+                                            var presets = [0.25, 0.50, 0.75, 1.0];
+                                            var nextVal = 0.25;
+                                            for (var i = 0; i < presets.length; ++i) {
+                                                if (cur < presets[i] - 0.05) {
+                                                    nextVal = presets[i];
+                                                    break;
+                                                }
+                                            }
+                                            Brightness.monitors[0].setBrightness(nextVal);
+                                        }
+                                        modeTimer.restart();
                                     }
                                 }
                             }
 
-                            // 2. M3 Thick Pill Slider
+                            // 2. M3 Pill Slider (Configuration.S)
                             StyledSlider {
+                                id: brightnessSlider
                                 property var brightnessMonitor: Brightness.monitors.length > 0 ? Brightness.monitors[0] : null
 
                                 Layout.fillWidth: true
@@ -1944,22 +2182,66 @@ Scope {
                                 onMoved: {
                                     if (brightnessMonitor)
                                         brightnessMonitor.setBrightness(value);
+                                    modeTimer.restart();
                                 }
-                                highlightColor: Appearance.colors.colSecondary
+                                onPressedChanged: {
+                                    if (pressed) modeTimer.restart();
+                                }
+                                highlightColor: Appearance.colors.colPrimary
                             }
 
-                            // 3. Bold Percentage
-                            StyledText {
-                                text: {
-                                    if (Brightness.monitors.length > 0)
-                                        return Math.round(Brightness.monitors[0].brightness * 100) + "%";
-                                    return "0%";
+                            // 3. Numeric Percentage Badge
+                            Item {
+                                Layout.preferredWidth: 46
+                                Layout.preferredHeight: 26
+                                Layout.alignment: Qt.AlignVCenter
+
+                                scale: brightBadgeMouseArea.pressed ? 0.92 : (brightBadgeMouseArea.containsMouse ? 1.05 : 1.0)
+                                Behavior on scale {
+                                    NumberAnimation { duration: 150; easing.type: Easing.OutBack }
                                 }
-                                color: Appearance.colors.colOnLayer0
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                font.weight: Font.Bold
-                                Layout.preferredWidth: 38
-                                horizontalAlignment: Text.AlignRight
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 13
+                                    color: brightBadgeMouseArea.containsMouse ? Appearance.colors.colSurfaceContainerHighest : Appearance.colors.colSurfaceContainerHigh
+
+                                    Behavior on color {
+                                        ColorAnimation { duration: 180 }
+                                    }
+
+                                    StyledText {
+                                        anchors.centerIn: parent
+                                        text: Math.round(bVal * 100) + "%"
+                                        font.family: Appearance.font.family.numbers
+                                        font.features: { "tnum": 1 }
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        font.weight: Font.Bold
+                                        color: Appearance.colors.colPrimary
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: brightBadgeMouseArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (Brightness.monitors.length > 0) {
+                                            var cur = Brightness.monitors[0].brightness;
+                                            var presets = [0.25, 0.50, 0.75, 1.0];
+                                            var nextVal = 0.25;
+                                            for (var i = 0; i < presets.length; ++i) {
+                                                if (cur < presets[i] - 0.05) {
+                                                    nextVal = presets[i];
+                                                    break;
+                                                }
+                                            }
+                                            Brightness.monitors[0].setBrightness(nextVal);
+                                        }
+                                        modeTimer.restart();
+                                    }
+                                }
                             }
                         }
                     }
@@ -1968,60 +2250,58 @@ Scope {
                     Loader {
                         active: islandPill.renderActive && islandPill.renderMode === 4
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 14
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 12
                         anchors.topMargin: 7
                         anchors.bottomMargin: 7
 
                         sourceComponent: RowLayout {
-                            spacing: 12
+                            id: batteryRow
+                            spacing: 10
 
                             readonly property bool isCharging: islandContainer.isCharging
                             readonly property bool isLow: islandContainer.batteryPercent < 0.2 && !isCharging
                             readonly property bool isFull: islandContainer.batteryPercent >= 0.99
 
-                            // Shape: VerySunny when charging, Cookie when low, Squircle when normal
-                            readonly property int iconShape: {
-                                if (isCharging) return MaterialShape.Shape.VerySunny;
-                                if (isLow) return MaterialShape.Shape.Cookie4Sided;
-                                return MaterialShape.Shape.Square;
-                            }
-
                             readonly property color containerColor: {
-                                if (isCharging) return Appearance.m3colors.m3success;
-                                if (isLow) return Appearance.colors.colError;
-                                return Appearance.m3colors.m3secondaryFixed;
+                                if (isLow) return Appearance.colors.colErrorContainer;
+                                if (isCharging) return Appearance.colors.colPrimaryContainer;
+                                return Appearance.colors.colSurfaceContainerHigh;
                             }
 
-                            readonly property color onContainerColor: {
-                                if (isCharging) return Appearance.m3colors.m3onSuccess;
-                                if (isLow) return Appearance.colors.colOnError;
-                                return Appearance.m3colors.m3onSecondaryFixed;
+                            readonly property color iconColor: {
+                                if (isLow) return Appearance.colors.colError;
+                                if (isCharging) return Appearance.colors.colPrimary;
+                                return Appearance.colors.colOnSurface;
                             }
 
                             readonly property string badgeText: {
-                                if (isCharging) return isFull ? "FULL" : "CHARGING";
-                                if (isLow) return "LOW";
+                                if (islandContainer.batterySource === "custom") return "DEVICE";
                                 return "BATTERY";
                             }
 
                             readonly property string subText: {
-                                if (islandContainer.batterySource === "custom") return islandContainer.customBatteryName;
-                                if (isCharging) return isFull ? "Fully charged • Plugged in" : "Fast Charging active";
-                                if (isLow) return "Plug in charger soon";
-                                return "Discharging on battery";
+                                if (islandContainer.batterySource === "custom" && islandContainer.customBatteryName)
+                                    return islandContainer.customBatteryName;
+                                if (isCharging) return isFull ? "Full" : "Charging";
+                                if (isLow) return "Low";
+                                return "Discharging";
                             }
 
-                            // 1. M3 Expressive Icon Container (40x40)
+                            // 1. Tactile Squircle Battery Button (38x38, radius: 12, borderless)
                             Item {
-                                Layout.preferredWidth: 40
-                                Layout.preferredHeight: 40
+                                Layout.preferredWidth: 38
+                                Layout.preferredHeight: 38
                                 Layout.alignment: Qt.AlignVCenter
 
-                                MaterialShape {
+                                scale: batteryMouseArea.pressed ? 0.92 : (batteryMouseArea.containsMouse ? 1.05 : 1.0)
+                                Behavior on scale {
+                                    NumberAnimation { duration: 150; easing.type: Easing.OutBack }
+                                }
+
+                                Rectangle {
                                     anchors.fill: parent
-                                    implicitSize: 40
-                                    shape: iconShape
+                                    radius: 12
                                     color: containerColor
 
                                     Behavior on color {
@@ -2033,9 +2313,18 @@ Scope {
                                     anchors.centerIn: parent
                                     iconSize: 22
                                     fill: 1
-                                    color: onContainerColor
+                                    color: iconColor
                                     text: {
-                                        if (isCharging) return "battery_charging_full";
+                                        if (isFull && isCharging) return "power";
+                                        if (isCharging) {
+                                            var cp = islandContainer.batteryPercent;
+                                            if (cp >= 0.88) return "battery_charging_90";
+                                            if (cp >= 0.72) return "battery_charging_80";
+                                            if (cp >= 0.55) return "battery_charging_60";
+                                            if (cp >= 0.40) return "battery_charging_50";
+                                            if (cp >= 0.25) return "battery_charging_30";
+                                            return "battery_charging_20";
+                                        }
                                         var p = islandContainer.batteryPercent;
                                         if (p >= 0.95) return "battery_full";
                                         if (p >= 0.85) return "battery_6_bar";
@@ -2051,52 +2340,67 @@ Scope {
                                         ColorAnimation { duration: 200 }
                                     }
                                 }
+
+                                MouseArea {
+                                    id: batteryMouseArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        modeTimer.restart();
+                                    }
+                                }
                             }
 
-                            // 2. Battery Info Column (Pct + Tonal Badge + Subtext)
+                            // 2. Battery Info Column (Pct + Subtext)
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 Layout.alignment: Qt.AlignVCenter
-                                spacing: 2
+                                spacing: 1
 
-                                RowLayout {
+                                StyledText {
+                                    text: Math.round(islandContainer.batteryPercent * 100) + "%"
+                                    color: Appearance.colors.colOnLayer0
+                                    font.weight: Font.Bold
+                                    font.pixelSize: Appearance.font.pixelSize.normal
+                                    font.features: { "tnum": 1 }
                                     Layout.fillWidth: true
-                                    spacing: 8
-
-                                    StyledText {
-                                        text: Math.round(islandContainer.batteryPercent * 100) + "%"
-                                        color: isLow ? Appearance.colors.colError : Appearance.colors.colOnLayer0
-                                        font.weight: Font.Bold
-                                        font.pixelSize: Appearance.font.pixelSize.normal
-                                        Layout.fillWidth: true
-                                    }
-
-                                    // Mini Tonal Badge
-                                    Rectangle {
-                                        Layout.alignment: Qt.AlignVCenter
-                                        implicitHeight: 18
-                                        implicitWidth: bBadgeLabel.implicitWidth + 12
-                                        radius: 9
-                                        color: containerColor
-
-                                        StyledText {
-                                            id: bBadgeLabel
-                                            anchors.centerIn: parent
-                                            text: badgeText
-                                            font.pixelSize: 9
-                                            font.weight: Font.Bold
-                                            color: onContainerColor
-                                        }
-                                    }
                                 }
 
                                 StyledText {
                                     text: subText
-                                    color: isLow ? Appearance.colors.colError : Appearance.colors.colOnLayer0
+                                    color: isLow ? Appearance.colors.colError : Appearance.colors.colSubtext
                                     font.pixelSize: Appearance.font.pixelSize.small
-                                    opacity: isLow ? 0.9 : 0.65
+                                    opacity: isLow ? 0.95 : 0.8
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
+                                }
+                            }
+
+                            // 3. Capsule Status Badge (Vertically Centered across full pill)
+                            Rectangle {
+                                visible: badgeText !== ""
+                                Layout.alignment: Qt.AlignVCenter
+                                implicitHeight: 22
+                                implicitWidth: bBadgeLabel.implicitWidth + 14
+                                radius: 11
+                                color: isLow ? Appearance.colors.colErrorContainer : (isCharging ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSurfaceContainerHighest)
+
+                                StyledText {
+                                    id: bBadgeLabel
+                                    anchors.centerIn: parent
+                                    text: badgeText
+                                    font.pixelSize: 10
+                                    font.weight: Font.Bold
+                                    font.letterSpacing: 0.5
+                                    color: isLow ? Appearance.colors.colOnErrorContainer : (isCharging ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurfaceVariant)
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: modeTimer.restart()
                                 }
                             }
                         }
@@ -2133,10 +2437,11 @@ Scope {
                     }
 
                     Behavior on width {
-                        enabled: (!islandSatellite || !islandSatellite.morphRunning)
-                            && (!islandPrivacySatellite || !islandPrivacySatellite.morphRunning)
-                            && !detachRecoilAnim.running && !attachRecoilAnim.running
-                            && !leftDetachRecoilAnim.running && !leftAttachRecoilAnim.running
+                        enabled: (islandContainer.mode !== 0 || islandPill.renderMode !== 0 || islandContainer.expanded)
+                            || ((!islandSatellite || !islandSatellite.morphRunning)
+                                && (!islandPrivacySatellite || !islandPrivacySatellite.morphRunning)
+                                && !detachRecoilAnim.running && !attachRecoilAnim.running
+                                && !leftDetachRecoilAnim.running && !leftAttachRecoilAnim.running)
                         SpringAnimation {
                             id: pillWidthAnim
 
@@ -2149,8 +2454,9 @@ Scope {
                     }
 
                     Behavior on height {
-                        enabled: (!islandSatellite || !islandSatellite.morphRunning)
-                            && (!islandPrivacySatellite || !islandPrivacySatellite.morphRunning)
+                        enabled: (islandContainer.mode !== 0 || islandPill.renderMode !== 0 || islandContainer.expanded)
+                            || ((!islandSatellite || !islandSatellite.morphRunning)
+                                && (!islandPrivacySatellite || !islandPrivacySatellite.morphRunning))
                         SpringAnimation {
                             id: pillHeightAnim
 
@@ -2227,6 +2533,9 @@ Scope {
                     property bool detaching: true
                     property real attachStartMorphProgress: 1.0
                     readonly property bool morphRunning: morphAnim.running
+                    readonly property bool isAttachingOrDetaching: morphRunning
+                        || pendingAttach
+                        || (typeof taskAttachDelayTimer !== "undefined" && taskAttachDelayTimer && taskAttachDelayTimer.running)
                     property bool detachRecoilFired: false
                     property bool attachRecoilFired: false
 
@@ -2304,6 +2613,44 @@ Scope {
 
                     property int detachDuration: 2600
                     property int attachDuration: 1700
+                    property bool pendingAttach: false
+
+                    Timer {
+                        id: taskAttachDelayTimer
+                        interval: 420
+                        repeat: false
+                        onTriggered: {
+                            if (pillWidthAnim.running || pillHeightAnim.running) {
+                                taskAttachDelayTimer.interval = 80;
+                                taskAttachDelayTimer.restart();
+                                return;
+                            }
+                            taskAttachDelayTimer.interval = 420;
+                            if (islandContainer.mode === 0 && islandSatellite.pendingAttach) {
+                                islandSatellite.pendingAttach = false;
+                                if (!islandSatellite.hasSatelliteTask) {
+                                    if (!islandContainer.expanded) {
+                                        morphAnim.stop();
+                                        islandSatellite.attachStartMorphProgress = 1.0;
+                                        islandSatellite.detaching = false;
+                                        islandSatellite.rawProgress = 0.0;
+                                        morphAnim.from = 0.0;
+                                        morphAnim.to = 1.0;
+                                        morphAnim.duration = islandSatellite.attachDuration;
+                                        morphAnim.easing.type = Easing.Linear;
+                                        if (islandContainer.hasOpenWindow) {
+                                            taskRevealTimer.restart();
+                                        }
+                                        morphAnim.restart();
+                                    } else {
+                                        morphAnim.stop();
+                                        islandSatellite.detaching = true;
+                                        islandSatellite.rawProgress = 0.0;
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     onHasSatelliteTaskChanged: {
                         detachRecoilFired = false;
@@ -2312,8 +2659,13 @@ Scope {
                             taskRevealTimer.restart();
                         }
                         if (hasSatelliteTask) {
+                            taskAttachDelayTimer.stop();
+                            pendingAttach = false;
                             syncLayoutStates();
-                            if (islandContainer.islandVisible && !islandContainer.expanded && islandContainer.mode === 0) {
+                            if (islandContainer.hasOpenWindow && islandContainer.mode === 0) {
+                                taskRevealTimer.restart();
+                            }
+                            if (!islandContainer.expanded && islandContainer.mode === 0) {
                                 morphAnim.stop();
                                 detaching = true;
                                 rawProgress = 0.0;
@@ -2328,18 +2680,36 @@ Scope {
                                 rawProgress = 1.0;
                             }
                         } else {
-                            if (islandContainer.islandVisible && !islandContainer.expanded && islandContainer.mode === 0) {
-                                morphAnim.stop();
-                                // Capture current visual position; attach fades linearly from here.
-                                attachStartMorphProgress = morphProgress;
-                                detaching = false;
-                                rawProgress = 0.0;
-                                morphAnim.from = 0.0;
-                                morphAnim.to = 1.0;
-                                morphAnim.duration = Math.max(280, Math.round(attachDuration * morphProgress));
-                                morphAnim.easing.type = Easing.Linear;
-                                morphAnim.restart();
+                            if (!islandContainer.expanded) {
+                                if (islandContainer.mode === 0 && !pillWidthAnim.running && !pillHeightAnim.running) {
+                                    taskAttachDelayTimer.stop();
+                                    pendingAttach = false;
+                                    morphAnim.stop();
+                                    // Capture current visual position; attach fades linearly from here.
+                                    attachStartMorphProgress = morphProgress;
+                                    detaching = false;
+                                    rawProgress = 0.0;
+                                    morphAnim.from = 0.0;
+                                    morphAnim.to = 1.0;
+                                    morphAnim.duration = Math.max(280, Math.round(attachDuration * morphProgress));
+                                    morphAnim.easing.type = Easing.Linear;
+                                    if (islandContainer.hasOpenWindow) {
+                                        taskRevealTimer.restart();
+                                    }
+                                    morphAnim.restart();
+                                } else {
+                                    pendingAttach = true;
+                                    morphAnim.stop();
+                                    detaching = true;
+                                    rawProgress = 1.0;
+                                    if (islandContainer.mode === 0) {
+                                        taskAttachDelayTimer.interval = 420;
+                                        taskAttachDelayTimer.restart();
+                                    }
+                                }
                             } else {
+                                taskAttachDelayTimer.stop();
+                                pendingAttach = false;
                                 morphAnim.stop();
                                 detaching = true;
                                 rawProgress = 0.0;
@@ -2391,12 +2761,36 @@ Scope {
                             return baseDiameter;
                         return interpolate(baseDiameter, activeWidth, (p - 0.78) / 0.22);
                     }
-                    readonly property real targetScale: (islandContainer.islandVisible && !islandContainer.expanded && islandContainer.mode === 0)
+                    readonly property real targetScale: (islandContainer.islandVisible && !islandContainer.expanded)
                         ? (hovered && morphProgress > 0.95 ? 1.06 : 1.0)
                         : 0.0
                     scale: (morphProgress > 0.001 && morphProgress < 0.999) ? 1.0 : targetScale
                     opacity: morphProgress > 0.01 ? 1.0 : 0.0
-                    visible: !islandContainer.expanded && hasSatelliteTask && (scale > 0.01 || satelliteScaleAnim.running || morphProgress > 0.001 || morphRunning)
+                    visible: !islandContainer.expanded && (hasSatelliteTask || pendingAttach || morphRunning) && (scale > 0.01 || satelliteScaleAnim.running || morphRunning || pendingAttach)
+
+                    Connections {
+                        target: islandContainer
+                        function onModeChanged() {
+                            if (islandContainer.mode !== 0) {
+                                taskAttachDelayTimer.stop();
+                                if (morphAnim.running) {
+                                    if (!islandSatellite.detaching) {
+                                        morphAnim.stop();
+                                        islandSatellite.pendingAttach = true;
+                                        islandSatellite.detaching = true;
+                                        islandSatellite.rawProgress = 1.0;
+                                    } else {
+                                        morphAnim.stop();
+                                        islandSatellite.detaching = true;
+                                        islandSatellite.rawProgress = 1.0;
+                                    }
+                                }
+                            } else if (islandContainer.mode === 0 && islandSatellite.pendingAttach) {
+                                taskAttachDelayTimer.interval = 420;
+                                taskAttachDelayTimer.restart();
+                            }
+                        }
+                    }
 
                     Behavior on scale {
                         enabled: !islandSatellite.morphRunning
@@ -2412,6 +2806,13 @@ Scope {
                         id: morphAnim
                         target: islandSatellite
                         property: "rawProgress"
+                        onFinished: {
+                            if (!islandSatellite.detaching) {
+                                islandSatellite.detaching = true;
+                                islandSatellite.rawProgress = 0.0;
+                                islandSatellite.pendingAttach = false;
+                            }
+                        }
                     }
 
                     // Background glass capsule
@@ -2421,14 +2822,7 @@ Scope {
                         radius: height / 2
                         color: (typeof islandBackground !== "undefined" && islandBackground) ? islandBackground.bgColor : Appearance.colors.colLayer0
                         opacity: islandSatellite.capsuleOpacity
-                        border.width: 1
-                        border.color: islandSatellite.hovered
-                            ? ColorUtils.applyAlpha(Appearance.colors.colPrimary, 0.35)
-                            : Appearance.colors.colLayer0Border
-
-                        Behavior on border.color {
-                            ColorAnimation { duration: 220; easing.type: Easing.OutCubic }
-                        }
+                        border.width: 0
                     }
 
                     // Satellite Contents with smooth flip transition
@@ -2500,7 +2894,7 @@ Scope {
                                 Layout.preferredWidth: 16
                                 Layout.preferredHeight: 16
                                 value: TimerService.pomodoroSecondsLeft / TimerService.pomodoroLapDuration
-                                colPrimary: TimerService.pomodoroBreak ? Appearance.colors.colOnLayer0 : Appearance.colors.colError
+                                colPrimary: TimerService.pomodoroBreak ? Appearance.colors.colSecondary : Appearance.colors.colTertiary
                                 implicitSize: 16
                                 lineWidth: 2
                             }
@@ -2512,7 +2906,7 @@ Scope {
                                     let s = Math.floor(TimerService.pomodoroSecondsLeft % 60).toString().padStart(2, '0');
                                     return m + ":" + s;
                                 }
-                                color: TimerService.pomodoroBreak ? Appearance.colors.colOnLayer0 : Appearance.colors.colError
+                                color: TimerService.pomodoroBreak ? Appearance.colors.colSecondary : Appearance.colors.colTertiary
                                 font.family: Appearance.font.family.monospace
                                 font.features: { "tnum": 1 }
                                 font.pixelSize: Appearance.font.pixelSize.small
@@ -2662,20 +3056,28 @@ Scope {
 
                             MaterialSymbol {
                                 Layout.alignment: Qt.AlignVCenter
-                                text: "download"
+                                text: {
+                                    if (DownloadService.status === "completed") return "check";
+                                    if (DownloadService.status === "paused") return "pause";
+                                    return "download";
+                                }
                                 iconSize: 15
                                 fill: 1
-                                color: Appearance.colors.colPrimary
+                                color: {
+                                    if (DownloadService.status === "completed") return Appearance.m3colors.m3success;
+                                    if (DownloadService.status === "paused") return Appearance.colors.colOnSurfaceVariant;
+                                    return Appearance.colors.colPrimary;
+                                }
                             }
 
                             StyledText {
                                 Layout.alignment: Qt.AlignVCenter
-                                text: Math.round(DownloadService.progress * 100) + "%"
+                                text: (DownloadService.status === "completed") ? "Done" : Math.round(DownloadService.progress * 100) + "%"
                                 font.family: Appearance.font.family.monospace
                                 font.features: { "tnum": 1 }
                                 font.pixelSize: Appearance.font.pixelSize.small
                                 font.weight: Font.DemiBold
-                                color: Appearance.colors.colOnLayer0
+                                color: (DownloadService.status === "completed") ? Appearance.m3colors.m3success : Appearance.colors.colOnLayer0
                             }
                         }
                     }
@@ -2684,10 +3086,11 @@ Scope {
                     MouseArea {
                         id: satelliteArea
                         anchors.fill: parent
-                        enabled: islandSatellite.satelliteActive
+                        enabled: islandSatellite.satelliteActive && !islandContainer.isAttachingOrDetaching
                         hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
+                            if (islandContainer.isAttachingOrDetaching) return;
                             var satOffset = (islandPill.collapsedWidth / 2) + islandSatellite.currentMargin + (islandSatellite.width / 2);
                             islandPill.openedFromSatellite = true;
                             expandFromSatelliteAnim.stop();
@@ -2731,9 +3134,25 @@ Scope {
 
                     readonly property bool privacyActive: Privacy.privacyActive
                     readonly property bool satelliteActive: privacyActive
-                        && islandContainer.mode === 0
                         && !islandContainer.expanded
                         && islandContainer.islandVisible
+
+                    property bool pendingAttach: false
+                    property bool wasCamActive: false
+                    property bool wasMicActive: false
+
+                    Connections {
+                        target: Privacy
+                        function onCamActiveChanged() {
+                            if (Privacy.camActive) islandPrivacySatellite.wasCamActive = true;
+                        }
+                        function onMicActiveChanged() {
+                            if (Privacy.micActive) islandPrivacySatellite.wasMicActive = true;
+                        }
+                    }
+
+                    readonly property bool effectiveCamActive: Privacy.camActive || ((pendingAttach || morphRunning) && wasCamActive)
+                    readonly property bool effectiveMicActive: Privacy.micActive || ((pendingAttach || morphRunning) && wasMicActive)
 
                     // rawProgress always animates 0→1 regardless of direction.
                     // detaching=true  → spring curve (natural overshoot on the way out)
@@ -2742,6 +3161,9 @@ Scope {
                     property bool detaching: true
                     property real attachStartMorphProgress: 1.0
                     readonly property bool morphRunning: morphAnimPrivacy.running
+                    readonly property bool isAttachingOrDetaching: morphRunning
+                        || pendingAttach
+                        || (typeof privacyAttachDelayTimer !== "undefined" && privacyAttachDelayTimer && privacyAttachDelayTimer.running)
                     property bool detachRecoilFired: false
                     property bool attachRecoilFired: false
 
@@ -2820,14 +3242,55 @@ Scope {
                     property int detachDuration: 2600
                     property int attachDuration: 1700
 
+                    Timer {
+                        id: privacyAttachDelayTimer
+                        interval: 420
+                        repeat: false
+                        onTriggered: {
+                            if (pillWidthAnim.running || pillHeightAnim.running) {
+                                privacyAttachDelayTimer.interval = 80;
+                                privacyAttachDelayTimer.restart();
+                                return;
+                            }
+                            privacyAttachDelayTimer.interval = 420;
+                            if (islandContainer.mode === 0 && islandPrivacySatellite.pendingAttach) {
+                                islandPrivacySatellite.pendingAttach = false;
+                                if (!islandPrivacySatellite.privacyActive) {
+                                    if (!islandContainer.expanded) {
+                                        morphAnimPrivacy.stop();
+                                        islandPrivacySatellite.attachStartMorphProgress = 1.0;
+                                        islandPrivacySatellite.detaching = false;
+                                        islandPrivacySatellite.rawProgress = 0.0;
+                                        morphAnimPrivacy.from = 0.0;
+                                        morphAnimPrivacy.to = 1.0;
+                                        morphAnimPrivacy.duration = islandPrivacySatellite.attachDuration;
+                                        morphAnimPrivacy.easing.type = Easing.Linear;
+                                        if (islandContainer.hasOpenWindow) {
+                                            taskRevealTimer.restart();
+                                        }
+                                        morphAnimPrivacy.restart();
+                                    } else {
+                                        morphAnimPrivacy.stop();
+                                        islandPrivacySatellite.detaching = true;
+                                        islandPrivacySatellite.rawProgress = 0.0;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     onPrivacyActiveChanged: {
                         detachRecoilFired = false;
                         attachRecoilFired = false;
-                        if (islandContainer.hasOpenWindow && islandContainer.mode === 0) {
-                            taskRevealTimer.restart();
-                        }
                         if (privacyActive) {
-                            if (islandContainer.islandVisible && !islandContainer.expanded && islandContainer.mode === 0) {
+                            privacyAttachDelayTimer.stop();
+                            pendingAttach = false;
+                            wasCamActive = Privacy.camActive;
+                            wasMicActive = Privacy.micActive;
+                            if (islandContainer.hasOpenWindow && islandContainer.mode === 0) {
+                                taskRevealTimer.restart();
+                            }
+                            if (!islandContainer.expanded && islandContainer.mode === 0) {
                                 morphAnimPrivacy.stop();
                                 detaching = true;
                                 rawProgress = 0.0;
@@ -2842,18 +3305,36 @@ Scope {
                                 rawProgress = 1.0;
                             }
                         } else {
-                            if (islandContainer.islandVisible && !islandContainer.expanded && islandContainer.mode === 0) {
-                                morphAnimPrivacy.stop();
-                                // Capture current visual position; attach fades linearly from here.
-                                attachStartMorphProgress = morphProgress;
-                                detaching = false;
-                                rawProgress = 0.0;
-                                morphAnimPrivacy.from = 0.0;
-                                morphAnimPrivacy.to = 1.0;
-                                morphAnimPrivacy.duration = Math.max(280, Math.round(attachDuration * morphProgress));
-                                morphAnimPrivacy.easing.type = Easing.Linear;
-                                morphAnimPrivacy.restart();
+                            if (!islandContainer.expanded) {
+                                if (islandContainer.mode === 0 && !pillWidthAnim.running && !pillHeightAnim.running) {
+                                    privacyAttachDelayTimer.stop();
+                                    pendingAttach = false;
+                                    morphAnimPrivacy.stop();
+                                    // Capture current visual position; attach fades linearly from here.
+                                    attachStartMorphProgress = morphProgress;
+                                    detaching = false;
+                                    rawProgress = 0.0;
+                                    morphAnimPrivacy.from = 0.0;
+                                    morphAnimPrivacy.to = 1.0;
+                                    morphAnimPrivacy.duration = Math.max(280, Math.round(attachDuration * morphProgress));
+                                    morphAnimPrivacy.easing.type = Easing.Linear;
+                                    if (islandContainer.hasOpenWindow) {
+                                        taskRevealTimer.restart();
+                                    }
+                                    morphAnimPrivacy.restart();
+                                } else {
+                                    pendingAttach = true;
+                                    morphAnimPrivacy.stop();
+                                    detaching = true;
+                                    rawProgress = 1.0;
+                                    if (islandContainer.mode === 0) {
+                                        privacyAttachDelayTimer.interval = 420;
+                                        privacyAttachDelayTimer.restart();
+                                    }
+                                }
                             } else {
+                                privacyAttachDelayTimer.stop();
+                                pendingAttach = false;
                                 morphAnimPrivacy.stop();
                                 detaching = true;
                                 rawProgress = 0.0;
@@ -2863,14 +3344,16 @@ Scope {
 
                     Component.onCompleted: {
                         if (privacyActive) {
+                            wasCamActive = Privacy.camActive;
+                            wasMicActive = Privacy.micActive;
                             detaching = true;
                             rawProgress = 1.0;
                         }
                     }
 
                     readonly property real activeWidth: {
-                        if (Privacy.camActive && Privacy.micActive) return 96;
-                        if (Privacy.micActive) return 58;
+                        if (effectiveCamActive && effectiveMicActive) return 96;
+                        if (effectiveMicActive) return 58;
                         return 54;
                     }
 
@@ -2888,12 +3371,36 @@ Scope {
                             return baseDiameter;
                         return interpolate(baseDiameter, activeWidth, (p - 0.78) / 0.22);
                     }
-                    readonly property real targetScale: (islandContainer.islandVisible && !islandContainer.expanded && islandContainer.mode === 0)
+                    readonly property real targetScale: (islandContainer.islandVisible && !islandContainer.expanded)
                         ? (hovered && morphProgress > 0.95 ? 1.06 : 1.0)
                         : 0.0
                     scale: (morphProgress > 0.001 && morphProgress < 0.999) ? 1.0 : targetScale
                     opacity: morphProgress > 0.01 ? 1.0 : 0.0
-                    visible: !islandContainer.expanded && privacyActive && (scale > 0.01 || privacyScaleAnim.running || morphProgress > 0.001 || islandPrivacySatellite.morphRunning)
+                    visible: !islandContainer.expanded && (privacyActive || pendingAttach || islandPrivacySatellite.morphRunning) && (scale > 0.01 || privacyScaleAnim.running || islandPrivacySatellite.morphRunning || pendingAttach)
+
+                    Connections {
+                        target: islandContainer
+                        function onModeChanged() {
+                            if (islandContainer.mode !== 0) {
+                                privacyAttachDelayTimer.stop();
+                                if (morphAnimPrivacy.running) {
+                                    if (!islandPrivacySatellite.detaching) {
+                                        morphAnimPrivacy.stop();
+                                        islandPrivacySatellite.pendingAttach = true;
+                                        islandPrivacySatellite.detaching = true;
+                                        islandPrivacySatellite.rawProgress = 1.0;
+                                    } else {
+                                        morphAnimPrivacy.stop();
+                                        islandPrivacySatellite.detaching = true;
+                                        islandPrivacySatellite.rawProgress = 1.0;
+                                    }
+                                }
+                            } else if (islandContainer.mode === 0 && islandPrivacySatellite.pendingAttach) {
+                                privacyAttachDelayTimer.interval = 420;
+                                privacyAttachDelayTimer.restart();
+                            }
+                        }
+                    }
 
                     Behavior on scale {
                         enabled: !islandPrivacySatellite.morphRunning
@@ -2909,6 +3416,13 @@ Scope {
                         id: morphAnimPrivacy
                         target: islandPrivacySatellite
                         property: "rawProgress"
+                        onFinished: {
+                            if (!islandPrivacySatellite.detaching) {
+                                islandPrivacySatellite.detaching = true;
+                                islandPrivacySatellite.rawProgress = 0.0;
+                                islandPrivacySatellite.pendingAttach = false;
+                            }
+                        }
                     }
 
                     // Background glass capsule
@@ -2928,7 +3442,7 @@ Scope {
                         RowLayout {
                             anchors.centerIn: parent
                             spacing: 5
-                            visible: Privacy.camActive && Privacy.micActive
+                            visible: islandPrivacySatellite.effectiveCamActive && islandPrivacySatellite.effectiveMicActive
 
                             // Left Chip (Camera)
                             Rectangle {
@@ -3041,7 +3555,7 @@ Scope {
                         RowLayout {
                             anchors.centerIn: parent
                             spacing: 5
-                            visible: Privacy.camActive && !Privacy.micActive
+                            visible: islandPrivacySatellite.effectiveCamActive && !islandPrivacySatellite.effectiveMicActive
 
                             MaterialSymbol {
                                 Layout.alignment: Qt.AlignVCenter
@@ -3092,7 +3606,7 @@ Scope {
                         RowLayout {
                             anchors.centerIn: parent
                             spacing: 5
-                            visible: Privacy.micActive && !Privacy.camActive
+                            visible: islandPrivacySatellite.effectiveMicActive && !islandPrivacySatellite.effectiveCamActive
 
                             MaterialSymbol {
                                 Layout.alignment: Qt.AlignVCenter
@@ -3134,10 +3648,11 @@ Scope {
                     MouseArea {
                         id: privacySatelliteArea
                         anchors.fill: parent
-                        enabled: islandPrivacySatellite.satelliteActive
+                        enabled: islandPrivacySatellite.satelliteActive && !islandContainer.isAttachingOrDetaching
                         hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
+                            if (islandContainer.isAttachingOrDetaching) return;
                             var satOffset = (islandPill.collapsedWidth / 2) + islandPrivacySatellite.currentMargin + (islandPrivacySatellite.width / 2);
                             islandPill.openedFromLeftSatellite = true;
                             expandFromLeftSatelliteAnim.stop();
