@@ -19,3 +19,5 @@ __pycache__/
 
 # Devin skills
 .devin/skills/
+config.bat
+node_modules
