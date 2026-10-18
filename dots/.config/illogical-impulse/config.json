@@ -114,7 +114,7 @@
     "transitionDurationMs": 2350,
     "transitionEasingMode": "customBezier",
     "wallpaperAnimation": "wp_disc",
-    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/ship.png",
+    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/cat_yawn.png",
     "widgets": {
       "calendar": {
         "enable": true,
