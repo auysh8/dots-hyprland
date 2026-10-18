@@ -13,9 +13,13 @@ SCRCPY_OPTS=(
   --stay-awake
   --window-borderless
   --turn-screen-off
+  --power-off-on-close
   --no-audio
-  --video-bit-rate=8M
-  --max-fps=60
+  --video-codec=h265
+  --video-bit-rate=12M
+  --max-size=1440
+  --video-buffer=25
+  --max-fps=120
 )
 
 notify() {
@@ -37,19 +41,20 @@ save_ip() {
 start_mirror() {
   notify "Starting mirror..." -t 1600
   if [ -n "$TARGET_SERIAL" ]; then
-    scrcpy --serial="$TARGET_SERIAL" "${SCRCPY_OPTS[@]}" &
+    setsid scrcpy --serial="$TARGET_SERIAL" "${SCRCPY_OPTS[@]}" >/dev/null 2>&1 &
   else
-    scrcpy "${SCRCPY_OPTS[@]}" &
+    setsid scrcpy "${SCRCPY_OPTS[@]}" >/dev/null 2>&1 &
   fi
   exit 0
 }
 
 try_connect() {
-  local ip="$1"
-  [ -n "$ip" ] || return 1
+  local target="$1"
+  [ -n "$target" ] || return 1
+  [[ "$target" == *:* ]] || target="$target:5555"
 
   local out
-  out="$(adb connect "$ip:5555" 2>&1)"
+  out="$(adb connect "$target" 2>&1)"
   if echo "$out" | grep -qi "connected\|already connected"; then
     return 0
   fi
@@ -58,6 +63,26 @@ try_connect() {
   fi
   return 1
 }
+
+discover_wireless_endpoint() {
+  local ip="${1:-}"
+  if command -v avahi-browse >/dev/null 2>&1; then
+    local ep
+    ep="$(avahi-browse -r -t -p _adb-tls-connect._tcp 2>/dev/null | awk -F';' -v target_ip="$ip" '$1=="=" && $3=="IPv4" && (target_ip=="" || $8==target_ip) {print $8":"$9; exit}')"
+    if [ -n "$ep" ]; then
+      printf '%s\n' "$ep"
+      return 0
+    fi
+  fi
+  return 1
+}
+
+# Toggle behavior: If PhoneMirror is already active, close it
+if pgrep -f "PhoneMirror" >/dev/null 2>&1; then
+  pkill -f "PhoneMirror"
+  notify "Phone Mirror closed" -t 1200
+  exit 0
+fi
 
 if ! command -v scrcpy >/dev/null 2>&1; then
   fail "scrcpy is not installed."
@@ -69,7 +94,15 @@ fi
 
 adb start-server >/dev/null 2>&1 || fail "Failed to start adb server."
 
-USB_DEVICE="$(adb devices -l | awk 'NR>1 && $2=="device" && /usb:/ {print $1; exit}')"
+# 1. Reuse already active/authorized adb device if available
+ACTIVE_DEVICE="$(adb devices -l | awk 'NR>1 && $2=="device" {print $1; exit}')"
+if [ -n "$ACTIVE_DEVICE" ]; then
+  TARGET_SERIAL="$ACTIVE_DEVICE"
+  start_mirror
+fi
+
+# 2. Check for USB device
+USB_DEVICE="$(adb devices -l | awk 'NR>1 && ($2=="device" || $2=="unauthorized") && /usb:/ {print $1; exit}')"
 if [ -n "$USB_DEVICE" ]; then
   notify "USB device detected. Enabling wireless mode..." -t 2000
   TARGET_SERIAL="$USB_DEVICE"
@@ -88,36 +121,55 @@ if [ -n "$USB_DEVICE" ]; then
   start_mirror
 fi
 
-# Wireless mode: try active KDE Connect session IP first.
+# 3. Wireless mode: try active KDE Connect session IP first.
 DETECTED_IP=""
 if command -v ss >/dev/null 2>&1; then
   DETECTED_IP="$(ss -tunp state established 2>/dev/null | grep kdeconnect | grep ":1716" | awk '{print $5}' | sed 's/\[::ffff://;s/\]:.*//' | head -1)"
 fi
 
 if [ -n "$DETECTED_IP" ]; then
-  try_connect "$DETECTED_IP"
-  res=$?
-  if [ "$res" -eq 0 ]; then
+  # First try port 5555
+  if try_connect "$DETECTED_IP:5555"; then
     save_ip "$DETECTED_IP"
     TARGET_SERIAL="$DETECTED_IP:5555"
     notify "Connected via active KDE Connect session: $DETECTED_IP" -t 1800
     start_mirror
-  elif [ "$res" -eq 2 ]; then
-    fail "Found phone at $DETECTED_IP but adb port 5555 is closed. Connect via USB once to enable wireless mirroring."
+  fi
+
+  # Auto-discover Android 11+ Wireless Debugging dynamic port
+  MDNS_ENDPOINT="$(discover_wireless_endpoint "$DETECTED_IP")"
+  if [ -n "$MDNS_ENDPOINT" ] && try_connect "$MDNS_ENDPOINT"; then
+    save_ip "$DETECTED_IP"
+    TARGET_SERIAL="$MDNS_ENDPOINT"
+    adb -s "$MDNS_ENDPOINT" tcpip 5555 >/dev/null 2>&1 &
+    notify "Connected via Wireless Debugging: $MDNS_ENDPOINT" -t 1800
+    start_mirror
   fi
 fi
 
+# 4. Check for any Wireless Debugging device advertised on LAN
+LAN_MDNS="$(discover_wireless_endpoint "")"
+if [ -n "$LAN_MDNS" ] && try_connect "$LAN_MDNS"; then
+  save_ip "${LAN_MDNS%%:*}"
+  TARGET_SERIAL="$LAN_MDNS"
+  adb -s "$LAN_MDNS" tcpip 5555 >/dev/null 2>&1 &
+  notify "Connected via LAN Wireless Debugging: $LAN_MDNS" -t 1800
+  start_mirror
+fi
+
+# 5. Saved IP fallback
 if [ -f "$CONFIG_FILE" ]; then
   SAVED_IP="$(cat "$CONFIG_FILE")"
-  if try_connect "$SAVED_IP"; then
+  if try_connect "$SAVED_IP:5555"; then
     TARGET_SERIAL="$SAVED_IP:5555"
     notify "Connected via saved IP: $SAVED_IP" -t 1800
     start_mirror
   fi
 fi
 
-GATEWAY_IP="$(ip route | awk '/default/ {print $3; exit}')"
-if try_connect "$GATEWAY_IP"; then
+# 6. Gateway IP fallback (Hotspot)
+GATEWAY_IP="$(ip route 2>/dev/null | awk '/default/ {print $3; exit}')"
+if [ -n "$GATEWAY_IP" ] && try_connect "$GATEWAY_IP:5555"; then
   save_ip "$GATEWAY_IP"
   TARGET_SERIAL="$GATEWAY_IP:5555"
   notify "Connected via hotspot gateway: $GATEWAY_IP" -t 1800

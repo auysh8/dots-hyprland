@@ -36,6 +36,8 @@ Singleton {
     property string city: ""
     property string countryCode: ""
     property bool known: false
+    property bool reverseGeocoding: false
+    readonly property bool loading: geoclueLocator.running || locator.running || root.reverseGeocoding
 
     // The last position whose clock agreed with this one, which is the only
     // kind a sunrise can be worked out from.
@@ -131,12 +133,17 @@ Singleton {
     }
 
     function reverseGeocodeAndApply(lat, lon) {
+        root.reverseGeocoding = true;
         const xhr = new XMLHttpRequest();
         const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&addressdetails=1`;
         xhr.open("GET", url);
         xhr.setRequestHeader("User-Agent", "QuickShellLocationService/1.0");
+        xhr.onerror = function () {
+            root.reverseGeocoding = false;
+        };
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== XMLHttpRequest.DONE) return;
+            root.reverseGeocoding = false;
             let cityName = "";
             let countryCode = "";
             if (xhr.status >= 200 && xhr.status < 300) {
@@ -159,15 +166,21 @@ Singleton {
         xhr.send();
     }
 
+    // High-accuracy Wi-Fi location via GeoClue (backed by BeaconDB)
     Process {
-        id: phoneLocator
+        id: geoclueLocator
         running: false
         command: [
-            "bash", "-c",
-            'dev_id=$(qdbus org.kde.kdeconnect /modules/kdeconnect org.kde.kdeconnect.daemon.devices 2>/dev/null | head -n 1); ' +
-            'phone_ip=$(qdbus org.kde.kdeconnect /modules/kdeconnect/devices/$dev_id org.kde.kdeconnect.device.reachableAddresses 2>/dev/null | head -n 1); ' +
-            '[ -z "$phone_ip" ] && phone_ip="192.168.31.183"; ' +
-            'curl -s --max-time 3 "http://$phone_ip:8080/"'
+            "python3", "-c",
+            'import subprocess, re\n' +
+            'try:\n' +
+            '    out = subprocess.check_output(["/usr/lib/geoclue-2.0/demos/where-am-i", "-t", "8"], stderr=subprocess.DEVNULL).decode()\n' +
+            '    lat = re.search(r"Latitude:\\s*([\\d\\.]+)°", out)\n' +
+            '    lon = re.search(r"Longitude:\\s*([\\d\\.]+)°", out)\n' +
+            '    if lat and lon:\n' +
+            '        print(f"{{\\"latitude\\":{lat.group(1)},\\"longitude\\":{lon.group(1)}}}")\n' +
+            'except Exception:\n' +
+            '    pass\n'
         ]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -179,10 +192,10 @@ Singleton {
                             return;
                         }
                     } catch (e) {
-                        console.log("[Location] phone GPS parse error: " + e);
+                        console.log("[Location] geoclue parse error: " + e);
                     }
                 }
-                // Fallback to IP-based lookup if phone is offline/unreachable
+                // Fallback to IP-based lookup as a last resort
                 locator.running = true;
             }
         }
@@ -215,17 +228,12 @@ Singleton {
         }
     }
 
-    function syncFromPhone() {
-        if (!phoneLocator.running) {
-            phoneLocator.running = true;
-        }
-    }
-
     function refresh() {
-        if (!root.lookupEnabled || phoneLocator.running || locator.running)
+        root.lookupEnabled = true;
+        if (geoclueLocator.running || locator.running)
             return;
         root.attempts++;
-        phoneLocator.running = true;
+        geoclueLocator.running = true;
     }
 
     onLookupEnabledChanged: if (root.lookupEnabled)
@@ -239,5 +247,16 @@ Singleton {
         repeat: true
         running: root.lookupEnabled && !root.resolvedThisSession && root.attempts < 5
         onTriggered: root.refresh()
+    }
+
+    // Periodic refresh every 1 hour (3600000 ms) to keep location and weather accurate
+    Timer {
+        interval: 3600000
+        repeat: true
+        running: root.lookupEnabled
+        onTriggered: {
+            root.attempts = 0;
+            root.refresh();
+        }
     }
 }

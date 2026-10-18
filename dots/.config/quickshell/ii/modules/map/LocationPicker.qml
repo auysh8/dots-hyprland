@@ -66,55 +66,7 @@ ColumnLayout {
     property real mapTilt: initialTilt
     property string coordinateError: ""
     property bool geocoding: false
-    property bool syncingPhone: phoneSyncProcess.running
 
-    Process {
-        id: phoneSyncProcess
-        running: false
-        command: [
-            "bash", "-c",
-            'dev_id=$(qdbus org.kde.kdeconnect /modules/kdeconnect org.kde.kdeconnect.daemon.devices 2>/dev/null | head -n 1); ' +
-            'phone_ip=$(qdbus org.kde.kdeconnect /modules/kdeconnect/devices/$dev_id org.kde.kdeconnect.device.reachableAddresses 2>/dev/null | head -n 1); ' +
-            '[ -z "$phone_ip" ] && phone_ip="192.168.31.183"; ' +
-            'curl -s --max-time 3 "http://$phone_ip:8080/"'
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (text.length === 0) {
-                    root.coordinateError = Translation.tr("Phone unreachable or GPS server not running");
-                    phoneSetupDialog.show = true;
-                    return;
-                }
-                try {
-                    const data = JSON.parse(text);
-                    if (typeof data.latitude === "number" && typeof data.longitude === "number") {
-                        root.setCandidate(data.latitude, data.longitude, true);
-                        root.cameraLatitude = data.latitude;
-                        root.cameraLongitude = data.longitude;
-                        root.mapZoom = root.focusedZoom;
-                        embeddedMap.recenter(data.latitude, data.longitude, root.focusedZoom);
-                        if (pickerModal.show) {
-                            pickerModal.recenter(data.latitude, data.longitude, root.focusedZoom, 0, 0);
-                        }
-                        root.coordinateError = "";
-                        phoneSetupDialog.show = false;
-                        return;
-                    }
-                } catch (e) {
-                    console.log("[LocationPicker] phone GPS parse error: " + e);
-                }
-                root.coordinateError = Translation.tr("Failed to read location from phone");
-                phoneSetupDialog.show = true;
-            }
-        }
-    }
-
-    function syncFromPhone() {
-        if (!phoneSyncProcess.running) {
-            root.coordinateError = "";
-            phoneSyncProcess.running = true;
-        }
-    }
 
     function coordinateText(lat, lon) {
         return Number(lat).toFixed(6) + ", " + Number(lon).toFixed(6);
@@ -298,11 +250,51 @@ ColumnLayout {
         if (typeof Weather.clearManualLocation === "function") {
             Weather.clearManualLocation();
         }
+        if (typeof Location.refresh === "function") {
+            Location.refresh();
+        }
         root.returnToSavedLocation();
     }
 
     function cycleStyle() {
         root.currentStyleIndex = (root.currentStyleIndex + 1) % root.mapStyles.length;
+    }
+
+    property bool manualRefreshTriggered: false
+
+    Connections {
+        target: Location
+        function onLoadingChanged() {
+            if (!Location.loading && Location.known) {
+                if (Config.options.bar.weather.enableGPS || root.manualRefreshTriggered) {
+                    root.manualRefreshTriggered = false;
+                    root.candidateLatitude = Location.latitude;
+                    root.candidateLongitude = Location.longitude;
+                    root.candidateCity = Location.city;
+                    coordinateField.text = root.coordinateText(Location.latitude, Location.longitude);
+                    cityField.text = Location.city;
+                    root.cameraLatitude = Location.latitude;
+                    root.cameraLongitude = Location.longitude;
+                    embeddedMap.recenter(Location.latitude, Location.longitude, root.focusedZoom);
+                }
+            }
+        }
+        function onLatitudeChanged() {
+            if (Config.options.bar.weather.enableGPS || root.manualRefreshTriggered) {
+                root.returnToSavedLocation();
+            }
+        }
+        function onLongitudeChanged() {
+            if (Config.options.bar.weather.enableGPS || root.manualRefreshTriggered) {
+                root.returnToSavedLocation();
+            }
+        }
+        function onCityChanged() {
+            if (Config.options.bar.weather.enableGPS || root.manualRefreshTriggered) {
+                root.candidateCity = Location.city;
+                cityField.text = Location.city;
+            }
+        }
     }
 
     spacing: 12
@@ -466,22 +458,7 @@ ColumnLayout {
                     StyledToolTip { text: Translation.tr("Center marker") }
                 }
 
-                RippleButton {
-                    implicitWidth: 32
-                    implicitHeight: 32
-                    buttonRadius: 16
-                    colBackground: "transparent"
-                    colBackgroundHover: ColorUtils.applyAlpha(Appearance.colors.colOnLayer1, 0.12)
-                    onClicked: root.syncFromPhone()
 
-                    MaterialSymbol {
-                        anchors.centerIn: parent
-                        text: "smartphone"
-                        iconSize: 18
-                        color: Appearance.colors.colOnLayer1
-                    }
-                    StyledToolTip { text: Translation.tr("Sync from phone GPS") }
-                }
 
                 RippleButton {
                     implicitWidth: 32
@@ -538,38 +515,12 @@ ColumnLayout {
         spacing: 12
 
         MaterialLoadingIndicator {
-            visible: root.geocoding || Weather.loading || root.syncingPhone
+            visible: root.geocoding || Weather.loading || (typeof Location !== "undefined" && Location.loading)
             loading: visible
             implicitSize: 32
         }
 
         Item { Layout.fillWidth: true }
-
-        RippleButtonWithIcon {
-            mainText: Translation.tr("Sync Phone GPS")
-            materialIcon: "smartphone"
-            colBackground: Appearance.colors.colLayer2
-            iconColor: Appearance.colors.colOnSecondaryContainer
-            textColor: Appearance.colors.colOnSecondaryContainer
-            onClicked: root.syncFromPhone()
-        }
-
-        RippleButton {
-            implicitWidth: 36
-            implicitHeight: 36
-            buttonRadius: 18
-            colBackground: Appearance.colors.colLayer2
-            colBackgroundHover: ColorUtils.applyAlpha(Appearance.colors.colOnLayer1, 0.12)
-            onClicked: phoneSetupDialog.show = true
-
-            MaterialSymbol {
-                anchors.centerIn: parent
-                text: "help_outline"
-                iconSize: 20
-                color: Appearance.colors.colOnSecondaryContainer
-            }
-            StyledToolTip { text: Translation.tr("Phone GPS setup guide") }
-        }
 
         RippleButtonWithIcon {
             mainText: Translation.tr("Save Location")
@@ -578,6 +529,21 @@ ColumnLayout {
             iconColor: Appearance.colors.colOnPrimary
             textColor: Appearance.colors.colOnPrimary
             onClicked: root.saveCoordinate()
+        }
+
+        RippleButtonWithIcon {
+            mainText: Translation.tr("Refresh Location")
+            materialIcon: "refresh"
+            colBackground: Appearance.colors.colLayer2
+            iconColor: Appearance.colors.colOnSecondaryContainer
+            textColor: Appearance.colors.colOnSecondaryContainer
+            enabled: !(typeof Location !== "undefined" && Location.loading)
+            onClicked: {
+                root.manualRefreshTriggered = true;
+                if (typeof Location.refresh === "function") {
+                    Location.refresh();
+                }
+            }
         }
 
         RippleButtonWithIcon {
@@ -608,8 +574,6 @@ ColumnLayout {
         styleName: root.mapStyles[root.currentStyleIndex].name
 
         onCycleStyleRequested: root.cycleStyle()
-        onSyncFromPhoneRequested: root.syncFromPhone()
-        onShowPhoneGuideRequested: phoneSetupDialog.show = true
 
         onCameraChanged: (lat, lon, zoom, bearingVal, tiltVal) => {
             root.mapZoom = zoom;
@@ -627,13 +591,6 @@ ColumnLayout {
         onRestoreRequested: root.returnToSavedLocation()
     }
 
-    // Modal overlay for Phone GPS Setup Guide
-    PhoneGpsSetupDialog {
-        id: phoneSetupDialog
-        show: false
-        onTestRequested: root.syncFromPhone()
-    }
-
     Component.onCompleted: {
         root.returnToSavedLocation();
     }
@@ -641,9 +598,6 @@ ColumnLayout {
     Component.onDestruction: {
         if (pickerModal) {
             pickerModal.destroy();
-        }
-        if (phoneSetupDialog) {
-            phoneSetupDialog.destroy();
         }
     }
 }

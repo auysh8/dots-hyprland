@@ -15,7 +15,8 @@ QuickToggleModel {
     icon: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
 
     available: BluetoothStatus.available
-    toggled: BluetoothStatus.enabled
+    toggled: BluetoothStatus.enabled || BluetoothStatus.connected
+    property bool connected: BluetoothStatus.connected
     mainAction: () => {
         BluetoothStatus.toggleBluetooth();
     }

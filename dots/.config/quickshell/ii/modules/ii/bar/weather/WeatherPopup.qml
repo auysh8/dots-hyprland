@@ -20,33 +20,35 @@ StyledPopup {
         ColumnLayout {
             id: header
             Layout.alignment: Qt.AlignHCenter
-            spacing: 2
+            spacing: 4
 
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 6
 
                 MaterialSymbol {
-                    fill: 0
+                    fill: 1
                     font.weight: Font.Medium
                     text: "location_on"
-                    iconSize: Appearance.font.pixelSize.large
-                    color: Appearance.colors.colOnSurfaceVariant
+                    iconSize: 18
+                    color: Appearance.colors.colPrimary
                 }
 
                 StyledText {
                     text: Weather.data.city
                     font {
-                        weight: Font.Medium
+                        weight: Font.Bold
                         pixelSize: Appearance.font.pixelSize.normal
                     }
-                    color: Appearance.colors.colOnSurfaceVariant
+                    color: Appearance.colors.colOnSurface
                 }
             }
             StyledText {
                 id: temp
+                Layout.alignment: Qt.AlignHCenter
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colOnSurfaceVariant
+                font.weight: Font.Medium
+                color: Appearance.colors.colSubtext
                 text: Weather.data.temp + " • " + Translation.tr("Feels like %1").arg(Weather.data.tempFeelsLike)
             }
         }
@@ -55,49 +57,57 @@ StyledPopup {
         GridLayout {
             id: gridLayout
             columns: 2
-            rowSpacing: 5
-            columnSpacing: 5
+            rowSpacing: 8
+            columnSpacing: 8
             uniformCellWidths: true
 
             WeatherCard {
                 title: Translation.tr("UV Index")
                 symbol: "wb_sunny"
                 value: Weather.data.uv
+                accentColor: Appearance.colors.colTertiary
             }
             WeatherCard {
                 title: Translation.tr("Wind")
                 symbol: "air"
                 value: `(${Weather.data.windDir}) ${Weather.data.wind}`
+                accentColor: Appearance.colors.colPrimary
             }
             WeatherCard {
                 title: Translation.tr("Precipitation")
                 symbol: "rainy_light"
                 value: Weather.data.precip
+                accentColor: Appearance.colors.colPrimary
             }
             WeatherCard {
                 title: Translation.tr("Humidity")
                 symbol: "humidity_low"
                 value: Weather.data.humidity
+                accentColor: Appearance.colors.colPrimary
             }
             WeatherCard {
                 title: Translation.tr("Visibility")
                 symbol: "visibility"
                 value: Weather.data.visib
+                accentColor: Appearance.colors.colSecondary
             }
             WeatherCard {
                 title: Translation.tr("Pressure")
                 symbol: "readiness_score"
                 value: Weather.data.press
+                accentColor: Appearance.colors.colSecondary
             }
             WeatherCard {
                 title: Translation.tr("Sunrise")
                 symbol: "wb_twilight"
                 value: Weather.data.sunrise
+                accentColor: Appearance.colors.colTertiary
             }
             WeatherCard {
                 title: Translation.tr("Sunset")
                 symbol: "bedtime"
                 value: Weather.data.sunset
+                accentColor: Appearance.colors.colTertiary
             }
         }
 

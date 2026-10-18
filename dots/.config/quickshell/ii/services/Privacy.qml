@@ -146,11 +146,11 @@ Singleton {
 
     Timer {
         id: camCheckTimer
-        interval: 1000
+        interval: 10000
         running: true
         repeat: true
         onTriggered: {
-            if (!camCheckProc.running) {
+            if (!camCheckProc.running && activeCamLinks.length === 0) {
                 camCheckProc.running = true;
             }
         }

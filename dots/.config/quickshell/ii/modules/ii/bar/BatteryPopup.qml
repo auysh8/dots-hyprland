@@ -14,8 +14,8 @@ StyledPopup {
     readonly property bool fullyCharged: Battery.chargeState == 4
     readonly property bool lowAndNotCharging: Battery.isLow && !Battery.isCharging
 
-    // State -> M3 color role mapping. Filled accent + its on-color guarantees contrast
-    // even when the wallpaper generates muddy, low-chroma container pairs.
+    // State -> M3 color role mapping. Tonal container + on-container pair guarantees
+    // harmonious background and bright, colored icons (avoiding pitch black on-primary).
     readonly property color accentColor: {
         if (!Battery.available) return Appearance.colors.colSecondary;
         if (lowAndNotCharging) return Appearance.colors.colError;
@@ -27,6 +27,18 @@ StyledPopup {
         if (lowAndNotCharging) return Appearance.colors.colOnError;
         if (Battery.isCharging || fullyCharged) return Appearance.colors.colOnPrimary;
         return Appearance.colors.colOnTertiary;
+    }
+    readonly property color accentContainerColor: {
+        if (!Battery.available) return Appearance.colors.colSecondaryContainer;
+        if (lowAndNotCharging) return Appearance.colors.colErrorContainer;
+        if (Battery.isCharging || fullyCharged) return Appearance.colors.colPrimaryContainer;
+        return Appearance.colors.colTertiaryContainer;
+    }
+    readonly property color onAccentContainerColor: {
+        if (!Battery.available) return Appearance.colors.colOnSecondaryContainer;
+        if (lowAndNotCharging) return Appearance.colors.colOnErrorContainer;
+        if (Battery.isCharging || fullyCharged) return Appearance.colors.colOnPrimaryContainer;
+        return Appearance.colors.colOnTertiaryContainer;
     }
 
     readonly property string stateIcon: {
@@ -124,8 +136,8 @@ StyledPopup {
                 iconSize: 40 // 36 * 1.1 — 10% bigger
                 fill: 1
                 padding: 14
-                color: root.accentColor
-                colSymbol: root.onAccentColor
+                color: ColorUtils.transparentize(root.accentColor, 0.80)
+                colSymbol: root.accentColor
 
                 Behavior on color {
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -195,13 +207,13 @@ StyledPopup {
                 }
             }
 
-            Rectangle { // Tonal capsule pill badge — container/on-container pair
+            Rectangle { // Tonal capsule pill badge
                 id: badgePill
                 anchors.horizontalCenter: parent.horizontalCenter
                 implicitWidth: badgeLabel.implicitWidth + 22
                 implicitHeight: badgeLabel.implicitHeight + 10
                 radius: Appearance.rounding.full
-                color: root.accentColor
+                color: ColorUtils.transparentize(root.accentColor, 0.85)
 
                 Behavior on color {
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -218,7 +230,7 @@ StyledPopup {
                     font.pixelSize: Appearance.font.pixelSize.smaller // 12 — ~15% below `small`
                     font.weight: Font.DemiBold
                     font.letterSpacing: 0.3
-                    color: root.onAccentColor
+                    color: root.accentColor
 
                     // Crossfade when the state text changes (overrides StyledText's
                     // x/y-based text animation, which would fight the center anchor)

@@ -9,11 +9,75 @@ import QtQuick
 Singleton {
     id: root
 
-    readonly property bool available: Bluetooth.adapters.values.length > 0
-    readonly property bool enabled: Bluetooth.defaultAdapter?.enabled ?? false
-    readonly property BluetoothDevice firstActiveDevice: Bluetooth.defaultAdapter?.devices.values.find(device => device.connected) ?? null
-    readonly property int activeDeviceCount: Bluetooth.defaultAdapter?.devices.values.filter(device => device.connected).length ?? 0
-    readonly property bool connected: Bluetooth.devices.values.some(d => d.connected)
+    property int _deviceChangeRevision: 0
+
+    function _notifyDeviceChange() {
+        _deviceChangeRevision++;
+    }
+
+    Connections {
+        target: Bluetooth
+        function onDefaultAdapterChanged() {
+            root._notifyDeviceChange();
+        }
+    }
+
+    Connections {
+        target: Bluetooth.defaultAdapter
+        function onEnabledChanged() {
+            root._notifyDeviceChange();
+        }
+        function onStateChanged() {
+            root._notifyDeviceChange();
+        }
+    }
+
+    Instantiator {
+        model: Bluetooth.adapters
+        onObjectAdded: root._notifyDeviceChange()
+        onObjectRemoved: root._notifyDeviceChange()
+    }
+
+    Instantiator {
+        model: Bluetooth.devices
+        delegate: Component {
+            QtObject {
+                required property BluetoothDevice modelData
+                property Connections _conn: Connections {
+                    target: modelData
+                    function onConnectedChanged() { root._notifyDeviceChange(); }
+                    function onPairedChanged() { root._notifyDeviceChange(); }
+                    function onNameChanged() { root._notifyDeviceChange(); }
+                }
+            }
+        }
+        onObjectAdded: root._notifyDeviceChange()
+        onObjectRemoved: root._notifyDeviceChange()
+    }
+
+    readonly property bool available: {
+        _deviceChangeRevision;
+        return Bluetooth.adapters.values.length > 0;
+    }
+    readonly property bool enabled: {
+        _deviceChangeRevision;
+        return (Bluetooth.defaultAdapter?.enabled ?? false) || connected;
+    }
+    readonly property BluetoothDevice firstActiveDevice: {
+        _deviceChangeRevision;
+        return (Bluetooth.defaultAdapter?.devices.values.find(device => device.connected)
+            ?? Bluetooth.devices.values.find(device => device.connected)
+            ?? null);
+    }
+    readonly property int activeDeviceCount: {
+        _deviceChangeRevision;
+        const count = Bluetooth.defaultAdapter?.devices.values.filter(device => device.connected).length ?? 0;
+        return count > 0 ? count : (Bluetooth.devices.values.filter(device => device.connected).length ?? 0);
+    }
+    readonly property bool connected: {
+        _deviceChangeRevision;
+        return (firstActiveDevice !== null) || Bluetooth.devices.values.some(d => d.connected);
+    }
 
     // An rfkill soft block sits underneath BlueZ, and an adapter under one
     // cannot be powered on: the assignment goes through, nothing is raised, and
@@ -98,12 +162,21 @@ Singleton {
             return aIsMac ? 1 : -1;
 
         // Alphabetical by name
-        return a.name.localeCompare(b.name);
+        return (a.name || "").localeCompare(b.name || "");
     }
 
-    property list<var> connectedDevices: Bluetooth.devices.values.filter(d => d.connected).sort(sortFunction)
-    property list<var> pairedButNotConnectedDevices: Bluetooth.devices.values.filter(d => d.paired && !d.connected).sort(sortFunction)
-    property list<var> unpairedDevices: Bluetooth.devices.values.filter(d => !d.paired && !d.connected).sort(sortFunction)
+    property list<var> connectedDevices: {
+        _deviceChangeRevision;
+        return Bluetooth.devices.values.filter(d => d.connected).sort(sortFunction);
+    }
+    property list<var> pairedButNotConnectedDevices: {
+        _deviceChangeRevision;
+        return Bluetooth.devices.values.filter(d => d.paired && !d.connected).sort(sortFunction);
+    }
+    property list<var> unpairedDevices: {
+        _deviceChangeRevision;
+        return Bluetooth.devices.values.filter(d => !d.paired && !d.connected).sort(sortFunction);
+    }
     property list<var> friendlyDeviceList: [
         ...connectedDevices,
         ...pairedButNotConnectedDevices,

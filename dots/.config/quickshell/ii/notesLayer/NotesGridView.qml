@@ -471,7 +471,7 @@ Item {
         id: filterMenu
         z: 12
         visible: root.filterMenuOpen
-        width: 196
+        width: 240
         implicitHeight: filterMenuContent.implicitHeight + 16
         x: Math.max(16, Math.min(filterButton.mapToItem(root, 0, filterButton.height).x + filterButton.width - width, root.width - width - 16))
         y: Math.max(16, filterButton.mapToItem(root, 0, filterButton.height).y + 8)
@@ -498,6 +498,7 @@ Item {
                 buttonRadius: 8 // Rounded corners for individual menu items
                 iconText: "schedule"
                 buttonText: "Sort by recent"
+                textRightPadding: 38
                 colBackgroundHover: Appearance.colors.colSurfaceContainerHigh
                 onClicked: {
                     root.sortOrder = "recent";
@@ -506,7 +507,7 @@ Item {
 
                 MaterialSymbol {
                     anchors.right: parent.right
-                    anchors.rightMargin: 12
+                    anchors.rightMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
                     text: "check"
                     iconSize: 18
@@ -521,6 +522,7 @@ Item {
                 buttonRadius: 8 // Rounded corners for individual menu items
                 iconText: "sort_by_alpha"
                 buttonText: "Sort A–Z"
+                textRightPadding: 38
                 colBackgroundHover: Appearance.colors.colSurfaceContainerHigh
                 onClicked: {
                     root.sortOrder = "title";
@@ -529,7 +531,7 @@ Item {
 
                 MaterialSymbol {
                     anchors.right: parent.right
-                    anchors.rightMargin: 12
+                    anchors.rightMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
                     text: "check"
                     iconSize: 18
@@ -544,11 +546,14 @@ Item {
     // ── Card overflow menu popup ─────────────────────────────────────────────
     MouseArea {
         anchors.fill: parent
-        visible: root.cardMenuOpen
+        visible: root.cardMenuOpen || root.filterMenuOpen
         z: 10
         acceptedButtons: Qt.AllButtons
         hoverEnabled: true
-        onPressed: root.cardMenuOpen = false
+        onPressed: {
+            root.cardMenuOpen = false;
+            root.filterMenuOpen = false;
+        }
     }
 
     Item {

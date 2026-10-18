@@ -221,40 +221,17 @@ Item {
                 }
             }
 
-            // Battery Capsule with Animated Level Progress Fill (Desktop Resources Widget Style)
+            // Battery Capsule (Duo-Pill Style matching Weather)
             Rectangle {
                 implicitWidth: 88
                 implicitHeight: 32
                 radius: 16
-                clip: true
                 color: (Battery.percentage < 0.2 && !Battery.isPluggedIn)
                     ? Appearance.colors.colErrorContainer
                     : Appearance.colors.colTertiaryContainer
 
                 Behavior on color {
                     ColorAnimation { duration: 250 }
-                }
-
-                // Dynamic Progress Gauge Fill
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    width: parent.width * Math.min(1.0, Math.max(0.0, Battery.percentage))
-                    radius: 16
-                    color: (Battery.percentage < 0.2 && !Battery.isPluggedIn)
-                        ? ColorUtils.applyAlpha(Appearance.colors.colError, 0.40)
-                        : ColorUtils.applyAlpha(Appearance.colors.colTertiary, 0.30)
-
-                    Behavior on width {
-                        NumberAnimation {
-                            duration: 350
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-                    Behavior on color {
-                        ColorAnimation { duration: 250 }
-                    }
                 }
 
                 // Foreground Content

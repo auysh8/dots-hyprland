@@ -15,6 +15,14 @@ StyledPopup {
     readonly property int hour24: DateTime.hour24
     readonly property int pendingCount: Todo.list.filter(item => !item.done).length
 
+    // Dynamic Island-inspired clean split
+    readonly property string timeDigits: root.formattedTime.replace(/ AM| PM/i, "").trim()
+    readonly property string ampmString: {
+        if (root.formattedTime.toUpperCase().includes("PM")) return "PM";
+        if (root.formattedTime.toUpperCase().includes("AM")) return "AM";
+        return "";
+    }
+
     function timeOfDayIcon() {
         if (hour24 < 18)
             return "wb_sunny";
@@ -35,6 +43,14 @@ StyledPopup {
         if (hour24 < 18)
             return Appearance.colors.colTertiaryContainer;
         return Appearance.colors.colSecondaryContainer;
+    }
+
+    function timeOfDayPrimaryColor() {
+        if (hour24 < 12)
+            return Appearance.colors.colPrimary;
+        if (hour24 < 18)
+            return Appearance.colors.colTertiary;
+        return Appearance.colors.colSecondary;
     }
 
     function timeOfDayOnContainerColor() {
@@ -84,19 +100,19 @@ StyledPopup {
                     MaterialShapeWrappedMaterialSymbol {
                         id: timeOfDayBadge
 
-                        implicitSize: 48
+                        implicitSize: 52
                         wrappedShape: root.timeOfDayShape()
                         text: root.timeOfDayIcon()
-                        iconSize: 24
+                        iconSize: 26
                         fill: 1
-                        padding: 12
-                        color: root.timeOfDayContainerColor()
-                        colSymbol: root.timeOfDayOnContainerColor()
+                        padding: 13
+                        color: ColorUtils.transparentize(root.timeOfDayContainerColor(), 0.15)
+                        colSymbol: root.timeOfDayPrimaryColor()
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 0
+                        spacing: 2
 
                         StyledText {
                             text: root.greeting()
@@ -105,22 +121,67 @@ StyledPopup {
                             color: Appearance.colors.colOnSurface
                         }
 
-                        StyledText {
-                            text: root.formattedTime
-                            font.family: Appearance.font.family.numbers
-                            font.pixelSize: Appearance.font.pixelSize.huge
-                            font.weight: Font.Black
-                            color: Appearance.colors.colPrimary
+                        RowLayout {
+                            spacing: 6
+
+                            StyledText {
+                                text: root.timeDigits
+                                font.family: Appearance.font.family.numbers
+                                font.pixelSize: Appearance.font.pixelSize.huge
+                                font.weight: Font.Black
+                                font.features: { "tnum": 1 }
+                                color: Appearance.colors.colPrimary
+                            }
+
+                            // Dynamic Island style AM/PM Micro-Capsule
+                            Rectangle {
+                                visible: root.ampmString !== ""
+                                implicitHeight: 18
+                                implicitWidth: ampmLabel.implicitWidth + 8
+                                radius: 6
+                                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                                Layout.alignment: Qt.AlignVCenter
+
+                                StyledText {
+                                    id: ampmLabel
+                                    anchors.centerIn: parent
+                                    text: root.ampmString
+                                    font.pixelSize: 10
+                                    font.weight: Font.ExtraBold
+                                    color: Appearance.colors.colPrimary
+                                }
+                            }
                         }
                     }
                 }
 
-                StyledText {
-                    Layout.fillWidth: true
-                    text: root.formattedDate
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colOnSurface
-                    elide: Text.ElideRight
+                // Date Capsule Chip (Dynamic Island style)
+                Rectangle {
+                    implicitHeight: 28
+                    implicitWidth: dateRow.implicitWidth + 18
+                    radius: 14
+                    color: Appearance.colors.colSurfaceContainerHigh
+
+                    Row {
+                        id: dateRow
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        MaterialSymbol {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "calendar_today"
+                            iconSize: 15
+                            color: Appearance.colors.colPrimary
+                        }
+
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.formattedDate
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            font.weight: Font.Medium
+                            color: Appearance.colors.colOnSurfaceVariant
+                        }
+                    }
                 }
 
                 // Uptime chip (colLayer3, elevated above the hero card)
@@ -143,7 +204,7 @@ StyledPopup {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "timelapse"
                             iconSize: Appearance.font.pixelSize.normal
-                            color: Appearance.colors.colOnLayer2
+                            color: Appearance.colors.colPrimary
                         }
 
                         StyledText {

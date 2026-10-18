@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
+import Quickshell
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
@@ -24,7 +26,16 @@ Item {
     property string styleUrl: "https://tiles.openfreemap.org/styles/liberty"
     property string styleName: "Liberty"
 
+    Component.onDestruction: {
+        if (typeof GlobalStates !== "undefined") {
+            GlobalStates.settingsModalOpen = false;
+        }
+    }
+
     onShowChanged: {
+        if (typeof GlobalStates !== "undefined") {
+            GlobalStates.settingsModalOpen = root.show;
+        }
         if (show) {
             root.centerLatitude = root.markerLatitude;
             root.centerLongitude = root.markerLongitude;
@@ -36,8 +47,6 @@ Item {
     signal cameraChanged(real latitude, real longitude, real zoom, real bearing, real tilt)
     signal markerChanged(real latitude, real longitude)
     signal cycleStyleRequested()
-    signal syncFromPhoneRequested()
-    signal showPhoneGuideRequested()
     signal restoreRequested
     signal saveRequested
     signal closed
@@ -57,6 +66,9 @@ Item {
             objectName = "locationPickerModalOverlay";
             parent = Window.window.contentItem;
             anchors.fill = parent;
+            if (root.show && typeof GlobalStates !== "undefined") {
+                GlobalStates.settingsModalOpen = true;
+            }
         }
     }
 
@@ -69,7 +81,10 @@ Item {
     // Scrim backdrop
     Rectangle {
         anchors.fill: parent
+        radius: Appearance.rounding.verylarge
         color: Appearance.colors.colScrim
+        border.width: 1
+        border.color: Appearance.colors.colLayer0Border
 
         MouseArea {
             anchors.fill: parent
@@ -256,39 +271,7 @@ Item {
                             StyledToolTip { text: Translation.tr("Center marker") }
                         }
 
-                        RippleButton {
-                            implicitWidth: 32
-                            implicitHeight: 32
-                            buttonRadius: 16
-                            colBackground: "transparent"
-                            colBackgroundHover: ColorUtils.applyAlpha(Appearance.colors.colOnLayer1, 0.12)
-                            onClicked: root.syncFromPhoneRequested()
 
-                            MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: "smartphone"
-                                iconSize: 20
-                                color: Appearance.colors.colOnLayer1
-                            }
-                            StyledToolTip { text: Translation.tr("Sync from phone GPS") }
-                        }
-
-                        RippleButton {
-                            implicitWidth: 32
-                            implicitHeight: 32
-                            buttonRadius: 16
-                            colBackground: "transparent"
-                            colBackgroundHover: ColorUtils.applyAlpha(Appearance.colors.colOnLayer1, 0.12)
-                            onClicked: root.showPhoneGuideRequested()
-
-                            MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: "help_outline"
-                                iconSize: 20
-                                color: Appearance.colors.colOnLayer1
-                            }
-                            StyledToolTip { text: Translation.tr("Phone GPS setup guide") }
-                        }
 
                         RippleButton {
                             implicitWidth: 32

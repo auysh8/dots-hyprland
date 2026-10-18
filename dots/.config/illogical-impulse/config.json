@@ -114,7 +114,7 @@
     "transitionDurationMs": 2350,
     "transitionEasingMode": "customBezier",
     "wallpaperAnimation": "wp_disc",
-    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/plane.png",
+    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/ship.png",
     "widgets": {
       "calendar": {
         "enable": true,
@@ -160,13 +160,13 @@
         "quote": {
           "enable": true,
           "followClock": false,
-          "text": "Work is worship."
+          "text": "Perform your duty, and leave the rest to God."
         },
         "showOnlyWhenLocked": false,
-        "style": "pixel",
+        "style": "cookie",
         "styleLocked": "pixel",
-        "x": 756,
-        "y": 444
+        "x": 1519.59375,
+        "y": 12
       },
       "customImage": {
         "enable": true,
@@ -190,9 +190,9 @@
         "showControls": true,
         "showLyrics": false,
         "showTitles": true,
-        "sizeMode": "1x3",
-        "x": 1452,
-        "y": 24
+        "sizeMode": "1x2",
+        "x": 1620,
+        "y": 312
       },
       "notes": {
         "enable": false,
@@ -223,7 +223,7 @@
       "todo": {
         "enable": true,
         "placementStrategy": "free",
-        "x": 1596,
+        "x": 1620,
         "y": 720
       },
       "userCard": {
@@ -262,7 +262,7 @@
         "y": 781.29296875
       }
     },
-    "widgetsLocked": true
+    "widgetsLocked": false
   },
   "bar": {
     "autoHide": {
@@ -310,12 +310,12 @@
     "verbose": true,
     "vertical": true,
     "weather": {
-      "city": "Surajkund, Faridabad",
+      "city": "Shahdara, Noida",
       "enable": true,
-      "enableGPS": false,
+      "enableGPS": true,
       "fetchInterval": 10,
-      "latitude": 28.491645,
-      "longitude": 77.298208,
+      "latitude": 28.512776,
+      "longitude": 77.412016,
       "useUSCS": false
     },
     "workspaces": {
@@ -375,7 +375,8 @@
       "org.kde.dolphin",
       "code",
       "sonora",
-      "antigravity"
+      "antigravity",
+      "org.mozilla.thunderbird"
     ],
     "pinnedOnStartup": false
   },

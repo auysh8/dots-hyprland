@@ -16,6 +16,8 @@ RippleButton {
     readonly property real iconSlotWidth: 20
     implicitWidth: (root.hasIcon ? root.iconSlotWidth + 12 : 0) + buttonTextWidget.implicitWidth + 14 * 2
 
+    property real textRightPadding: 14
+
     contentItem: Item {
         anchors.fill: parent
 
@@ -53,10 +55,11 @@ RippleButton {
             anchors.left: root.hasIcon ? iconSlot.right : parent.left
             anchors.leftMargin: root.hasIcon ? 12 : 14
             anchors.right: parent.right
-            anchors.rightMargin: 14
+            anchors.rightMargin: root.textRightPadding
             anchors.verticalCenter: parent.verticalCenter
             text: root.buttonText
             horizontalAlignment: Text.AlignLeft
+            elide: Text.ElideRight
             font.pixelSize: Appearance.font.pixelSize.small
             color: root.enabled ? Appearance.m3colors.m3onSurface : Appearance.m3colors.m3outline
 
