@@ -22,17 +22,25 @@ Item {
     }
 
     // Dynamic M3 Shape State Cycling
-    property int shapeCycleIndex: 0
+    property int shapeIndex: -1
+    signal shapeCycleRequested(int nextIndex)
+
     readonly property var shapeCycleList: [
         MaterialShape.Shape.Cookie4Sided,
         MaterialShape.Shape.Clover4Leaf,
         MaterialShape.Shape.Flower,
         MaterialShape.Shape.VerySunny
     ]
-    readonly property var activeShape: {
-        if (Battery.isCharging) return MaterialShape.Shape.VerySunny;
-        return shapeCycleList[shapeCycleIndex % shapeCycleList.length];
+
+    readonly property int effectiveIndex: {
+        if (root.shapeIndex >= 0)
+            return root.shapeIndex % shapeCycleList.length;
+        if (Battery.isCharging)
+            return 3; // Index for VerySunny
+        return 0; // Default Cookie4Sided
     }
+
+    readonly property var activeShape: shapeCycleList[effectiveIndex]
 
     RowLayout {
         id: mainRow
@@ -87,7 +95,9 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
-                    root.shapeCycleIndex = (root.shapeCycleIndex + 1) % root.shapeCycleList.length;
+                    const next = (root.effectiveIndex + 1) % root.shapeCycleList.length;
+                    root.shapeIndex = next;
+                    root.shapeCycleRequested(next);
                 }
             }
         }

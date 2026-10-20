@@ -105,6 +105,8 @@ Scope {
                 property bool initialized: false
                 property bool manualExpanded: false
                 property string hudShape: "squircle" // "squircle", "circle", "clover", "puffy", "flower"
+                property int idleClockShapeIndex: -1
+                property bool mediaVinylMode: false
                 readonly property bool hasActiveMorph: Boolean((islandSatellite && islandSatellite.morphRunning) || (islandPrivacySatellite && islandPrivacySatellite.morphRunning))
                 readonly property bool isAttachingOrDetaching: Boolean(
                     hasActiveMorph
@@ -340,9 +342,17 @@ Scope {
                             if (t.includes("bluetooth") && (m.includes("connect") || m.includes("disconnect")))
                                 return;
                         }
-                        islandContainer.lastVolume = Audio.value;
+                        var oldV = (islandContainer.lastVolume !== undefined && !isNaN(islandContainer.lastVolume)) ? islandContainer.lastVolume : v;
+                        var delta = v - oldV;
+                        islandContainer.lastVolume = v;
                         islandContainer.modeOverride = 1;
                         modeTimer.restart();
+                        if (Math.abs(delta) > 0.001)
+                            islandPill.triggerOsdVelocitySquish(delta);
+                    }
+
+                    function onSinkChanged() {
+                        islandContainer.lastVolume = Audio.value;
                     }
                 }
 
@@ -362,9 +372,13 @@ Scope {
                             if (t.includes("bluetooth") && (m.includes("connect") || m.includes("disconnect")))
                                 return;
                         }
-                        islandContainer.lastVolume = Audio.value;
+                        var oldV = (islandContainer.lastVolume !== undefined && !isNaN(islandContainer.lastVolume)) ? islandContainer.lastVolume : v;
+                        var delta = v - oldV;
+                        islandContainer.lastVolume = v;
                         islandContainer.modeOverride = 1;
                         modeTimer.restart();
+                        if (Math.abs(delta) > 0.001)
+                            islandPill.triggerOsdVelocitySquish(delta);
                     }
 
                     function onMutedChanged() {
@@ -374,6 +388,7 @@ Scope {
                         islandContainer.lastVolume = Audio.value;
                         islandContainer.modeOverride = 1;
                         modeTimer.restart();
+                        islandPill.triggerOsdVelocitySquish(-0.06, -1);
                     }
                 }
 
@@ -383,9 +398,14 @@ Scope {
                             return ;
 
                         // Snapshot current brightness before expanding
-                        islandContainer.lastBrightness = (Brightness.monitors.length > 0) ? Brightness.monitors[0].brightness : islandContainer.lastBrightness;
+                        var b = (Brightness.monitors.length > 0 && Brightness.monitors[0]) ? Brightness.monitors[0].brightness : islandContainer.lastBrightness;
+                        var oldB = (islandContainer.lastBrightness !== undefined && !isNaN(islandContainer.lastBrightness)) ? islandContainer.lastBrightness : b;
+                        var deltaB = b - oldB;
+                        islandContainer.lastBrightness = b;
                         islandContainer.modeOverride = 2;
                         modeTimer.restart();
+                        if (Math.abs(deltaB) > 0.001)
+                            islandPill.triggerOsdVelocitySquish(deltaB);
                     }
 
                     target: Brightness
@@ -606,6 +626,82 @@ Scope {
                     transformOrigin: Item.Top
                     property real recoilWidthDelta: 0.0
 
+                    // Fluid Velocity Squish Physics for Volume (Mode 1) & Brightness (Mode 2)
+                    property real osdSquishScaleX: 1.0
+                    property real osdSquishScaleY: 1.0
+                    property real osdSquishShiftX: 0.0
+                    property double lastOsdChangeTimestamp: 0
+
+                    Behavior on osdSquishScaleX {
+                        NumberAnimation {
+                            duration: 280
+                            easing.type: Easing.OutBack
+                            easing.overshoot: 1.45
+                        }
+                    }
+                    Behavior on osdSquishScaleY {
+                        NumberAnimation {
+                            duration: 280
+                            easing.type: Easing.OutBack
+                            easing.overshoot: 1.45
+                        }
+                    }
+                    Behavior on osdSquishShiftX {
+                        NumberAnimation {
+                            duration: 300
+                            easing.type: Easing.OutBack
+                            easing.overshoot: 1.3
+                        }
+                    }
+
+                    Timer {
+                        id: osdSquishResetTimer
+                        interval: 65
+                        repeat: false
+                        onTriggered: {
+                            islandPill.osdSquishScaleX = 1.0;
+                            islandPill.osdSquishScaleY = 1.0;
+                            islandPill.osdSquishShiftX = 0.0;
+                        }
+                    }
+
+                    function triggerOsdVelocitySquish(delta, explicitDir) {
+                        if (islandPill.renderMode !== 1 && islandPill.renderMode !== 2 && islandContainer.modeOverride !== 1 && islandContainer.modeOverride !== 2)
+                            return;
+
+                        var now = Date.now();
+                        var rawDt = now - lastOsdChangeTimestamp;
+                        // If it's a first press after idle (> 400ms), synthesize a crisp 50ms tap for punchy tactile feedback
+                        var dt = (lastOsdChangeTimestamp === 0 || rawDt > 400) ? 50 : Math.max(16, rawDt);
+                        lastOsdChangeTimestamp = now;
+
+                        // Velocity (units per second)
+                        var velocity = delta / (dt / 1000.0);
+                        var absVel = Math.abs(velocity);
+
+                        // Stretch factor: 0.04 (subtle single step) to 0.14 (rapid scroll / key mash)
+                        var stretch = Math.min(0.14, Math.max(0.04, absVel * 0.07));
+                        var dir = (explicitDir !== undefined) ? explicitDir : (delta >= 0 ? 1 : -1);
+
+                        islandPill.osdSquishScaleX = 1.0 + stretch;
+                        islandPill.osdSquishScaleY = 1.0 - stretch * 0.45;
+                        islandPill.osdSquishShiftX = dir * Math.min(7.0, stretch * 35.0);
+
+                        osdSquishResetTimer.restart();
+                    }
+
+                    transform: [
+                        Scale {
+                            origin.x: islandPill.width / 2
+                            origin.y: islandPill.height / 2
+                            xScale: islandPill.osdSquishScaleX
+                            yScale: islandPill.osdSquishScaleY
+                        },
+                        Translate {
+                            x: islandPill.osdSquishShiftX
+                        }
+                    ]
+
                     width: {
                         if (islandContainer.expanded || islandPill.renderMode !== 0)
                             return expandedWidth;
@@ -678,13 +774,25 @@ Scope {
                             // Keep the currently shown mode while closing, then sync when visible again.
                             if (islandContainer.islandVisible || !islandPill.renderActive)
                                 islandPill.renderMode = islandContainer.mode;
-
+                            if (islandContainer.mode !== 1 && islandContainer.mode !== 2) {
+                                osdSquishResetTimer.stop();
+                                islandPill.osdSquishScaleX = 1.0;
+                                islandPill.osdSquishScaleY = 1.0;
+                                islandPill.osdSquishShiftX = 0.0;
+                                islandPill.lastOsdChangeTimestamp = 0;
+                            }
                         }
 
                         function onIslandVisibleChanged() {
                             if (islandContainer.islandVisible)
                                 islandPill.renderMode = islandContainer.mode;
-
+                            else {
+                                osdSquishResetTimer.stop();
+                                islandPill.osdSquishScaleX = 1.0;
+                                islandPill.osdSquishScaleY = 1.0;
+                                islandPill.osdSquishShiftX = 0.0;
+                                islandPill.lastOsdChangeTimestamp = 0;
+                            }
                         }
 
                         function onExpandedChanged() {
@@ -1737,6 +1845,10 @@ Scope {
                                 id: mediaPage
 
                                 MediaPage {
+                                    vinylMode: islandContainer.mediaVinylMode
+                                    onVinylModeChanged: {
+                                        islandContainer.mediaVinylMode = vinylMode;
+                                    }
                                 }
 
                             }
@@ -1771,6 +1883,10 @@ Scope {
                                 IdlePage {
                                     time: islandContainer.currentTime
                                     date: islandContainer.currentDate
+                                    shapeIndex: islandContainer.idleClockShapeIndex
+                                    onShapeCycleRequested: (nextIndex) => {
+                                        islandContainer.idleClockShapeIndex = nextIndex;
+                                    }
                                 }
 
                             }
@@ -2012,8 +2128,10 @@ Scope {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        if (Audio.sink && Audio.sink.audio)
+                                        if (Audio.sink && Audio.sink.audio) {
                                             Audio.sink.audio.muted = !Audio.sink.audio.muted;
+                                            islandPill.triggerOsdVelocitySquish(-0.06, -1);
+                                        }
                                         modeTimer.restart();
                                     }
                                 }
@@ -2028,14 +2146,26 @@ Scope {
                                 stopIndicatorValues: []
                                 value: Audio.value || 0
                                 onMoved: {
-                                    if (Audio.sink && Audio.sink.audio)
+                                    if (Audio.sink && Audio.sink.audio) {
+                                        var delta = value - (islandContainer.lastVolume || 0);
+                                        islandContainer.lastVolume = value;
                                         Audio.sink.audio.volume = value;
+                                        islandPill.triggerOsdVelocitySquish(delta);
+                                    }
                                     modeTimer.restart();
                                 }
                                 onPressedChanged: {
                                     if (pressed) modeTimer.restart();
                                 }
                                 highlightColor: isMuted ? Appearance.colors.colError : Appearance.colors.colPrimary
+
+                                Connections {
+                                    target: Audio
+                                    function onValueChanged() {
+                                        if (!volumeSlider.pressed)
+                                            volumeSlider.value = Audio.value || 0;
+                                    }
+                                }
                             }
 
                             // 3. Numeric Percentage Badge
@@ -2162,7 +2292,10 @@ Scope {
                                                     break;
                                                 }
                                             }
+                                            var delta = nextVal - cur;
+                                            islandContainer.lastBrightness = nextVal;
                                             Brightness.monitors[0].setBrightness(nextVal);
+                                            islandPill.triggerOsdVelocitySquish(delta);
                                         }
                                         modeTimer.restart();
                                     }
@@ -2180,14 +2313,26 @@ Scope {
                                 stopIndicatorValues: []
                                 value: brightnessMonitor ? brightnessMonitor.brightness : 0
                                 onMoved: {
-                                    if (brightnessMonitor)
+                                    if (brightnessMonitor) {
+                                        var delta = value - (islandContainer.lastBrightness || 0);
+                                        islandContainer.lastBrightness = value;
                                         brightnessMonitor.setBrightness(value);
+                                        islandPill.triggerOsdVelocitySquish(delta);
+                                    }
                                     modeTimer.restart();
                                 }
                                 onPressedChanged: {
                                     if (pressed) modeTimer.restart();
                                 }
                                 highlightColor: Appearance.colors.colPrimary
+
+                                Connections {
+                                    target: Brightness
+                                    function onBrightnessChanged() {
+                                        if (!brightnessSlider.pressed && brightnessSlider.brightnessMonitor)
+                                            brightnessSlider.value = brightnessSlider.brightnessMonitor.brightness || 0;
+                                    }
+                                }
                             }
 
                             // 3. Numeric Percentage Badge

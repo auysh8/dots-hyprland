@@ -146,10 +146,10 @@ Scope {
 
                 Item {
                     id: osdValuesWrapper
-                    // Extra space for shadow
+                    // Extra space for shadow and fluid velocity squish expansion
                     implicitHeight: contentColumnLayout.implicitHeight
                     implicitWidth: contentColumnLayout.implicitWidth
-                    clip: true
+                    clip: false
 
                     MouseArea {
                         anchors.fill: parent

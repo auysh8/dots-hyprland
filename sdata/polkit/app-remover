@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# app-remover — list and uninstall user-installed applications for the
-# "Uninstall Apps" quickshell app (~/.config/quickshell/ii/app-remover.qml).
+# app-remover — list, preview, and safely uninstall user-installed applications
+# for the desktop environment and ApplicationDrawer.
 # Installed at /usr/local/bin/app-remover.
 #
 # Subcommand dispatch:

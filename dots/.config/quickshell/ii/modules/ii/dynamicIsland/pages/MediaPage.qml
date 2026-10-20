@@ -24,6 +24,23 @@ Item {
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
     property bool showPlayerPicker: false
 
+    // Vinyl Record Mode & Continuous Rotation Physics
+    property bool vinylMode: false
+    readonly property bool isPlayingTrack: Boolean((timelinePlayer && timelinePlayer.isPlaying) || (activePlayer && activePlayer.isPlaying))
+    property real vinylRotation: 0
+
+    NumberAnimation {
+        id: vinylSpinAnimation
+        target: root
+        property: "vinylRotation"
+        from: 0
+        to: 360
+        duration: 5500
+        loops: Animation.Infinite
+        running: root.vinylMode
+        paused: !root.isPlayingTrack
+    }
+
     function splitTrackMeta(rawTitle, rawArtist) {
         const title = rawTitle || ""
         const artist = rawArtist || ""
@@ -203,53 +220,140 @@ Item {
             Layout.fillWidth: true
             spacing: 12
 
-            // Dedicated Album Art Card (Squircle with Shadow)
+            // Dedicated Album Art Card (Squircle with Vinyl Disc Morph)
             Item {
+                id: albumArtWrapper
                 Layout.preferredWidth: 54
                 Layout.preferredHeight: 54
                 Layout.alignment: Qt.AlignVCenter
 
-                Rectangle {
-                    id: albumArtContainer
+                scale: artMouseArea.pressed ? 0.90 : (artMouseArea.containsMouse ? 1.06 : 1.0)
+                Behavior on scale {
+                    NumberAnimation { duration: 250; easing.type: Easing.OutBack }
+                }
+
+                // Rotating disc container
+                Item {
+                    id: rotatingDisc
                     anchors.fill: parent
-                    radius: 16
-                    color: Appearance.colors.colLayer2
-                    layer.enabled: true
-                    layer.effect: OpacityMask {
-                        maskSource: Rectangle {
-                            width: albumArtContainer.width
-                            height: albumArtContainer.height
-                            radius: albumArtContainer.radius
-                        }
+                    rotation: root.vinylMode ? root.vinylRotation : 0
+
+                    Behavior on rotation {
+                        enabled: !root.vinylMode
+                        NumberAnimation { duration: 450; easing.type: Easing.OutCubic }
                     }
 
-                    Image {
-                        id: coverArtImage
+                    Rectangle {
+                        id: albumArtContainer
                         anchors.fill: parent
-                        source: root.displayedArtFilePath
-                        fillMode: Image.PreserveAspectCrop
-                        opacity: (root.displayedArtFilePath !== "" && status === Image.Ready) ? 1.0 : 0.0
-                        visible: opacity > 0.0
-                        asynchronous: true
+                        radius: root.vinylMode ? (width / 2) : 16
+                        color: Appearance.colors.colLayer2
 
-                        Behavior on opacity {
-                            NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+                        Behavior on radius {
+                            NumberAnimation { duration: 400; easing.type: Easing.OutBack }
+                        }
+
+                        layer.enabled: true
+                        layer.effect: OpacityMask {
+                            maskSource: Rectangle {
+                                width: albumArtContainer.width
+                                height: albumArtContainer.height
+                                radius: albumArtContainer.radius
+                            }
+                        }
+
+                        Image {
+                            id: coverArtImage
+                            anchors.fill: parent
+                            source: root.displayedArtFilePath
+                            fillMode: Image.PreserveAspectCrop
+                            opacity: (root.displayedArtFilePath !== "" && status === Image.Ready) ? 1.0 : 0.0
+                            visible: opacity > 0.0
+                            asynchronous: true
+
+                            Behavior on opacity {
+                                NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+                            }
+                        }
+
+                        // Fallback Icon
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: "music_note"
+                            iconSize: 26
+                            fill: 1
+                            color: root.secondaryContentColor
+                            opacity: coverArtImage.opacity < 0.5 ? 1.0 : 0.0
+                            visible: opacity > 0.0
+
+                            Behavior on opacity {
+                                NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+                            }
+                        }
+
+                        // Vinyl Grooves Sheen (subtle concentric rings)
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: parent.radius
+                            color: "transparent"
+                            border.width: 3
+                            border.color: ColorUtils.applyAlpha("#000000", 0.35)
+                            opacity: root.vinylMode ? 1.0 : 0.0
+                            visible: opacity > 0.0
+
+                            Behavior on opacity {
+                                NumberAnimation { duration: 300 }
+                            }
+
+                            // Secondary inner groove ring
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width * 0.74
+                                height: parent.height * 0.74
+                                radius: width / 2
+                                color: "transparent"
+                                border.width: 1
+                                border.color: ColorUtils.applyAlpha("#ffffff", 0.22)
+                            }
+                        }
+
+                        // Vinyl Center Label & Spindle Hole
+                        Rectangle {
+                            id: vinylCenterLabel
+                            anchors.centerIn: parent
+                            width: 20
+                            height: 20
+                            radius: 10
+                            color: root.pillColor
+                            opacity: root.vinylMode ? 1.0 : 0.0
+                            visible: opacity > 0.0
+
+                            Behavior on opacity {
+                                NumberAnimation { duration: 300 }
+                            }
+
+                            // Center Spindle Cutout Hole
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 7
+                                height: 7
+                                radius: 3.5
+                                color: Appearance.colors.colLayer0
+                                border.width: 1
+                                border.color: ColorUtils.applyAlpha(Appearance.colors.colOnSurface, 0.4)
+                            }
                         }
                     }
+                }
 
-                    // Fallback Icon
-                    MaterialSymbol {
-                        anchors.centerIn: parent
-                        text: "music_note"
-                        iconSize: 26
-                        fill: 1
-                        color: root.secondaryContentColor
-                        opacity: coverArtImage.opacity < 0.5 ? 1.0 : 0.0
-                        visible: opacity > 0.0
-
-                        Behavior on opacity {
-                            NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-                        }
+                // Interactive Tap to toggle Vinyl Mode
+                MouseArea {
+                    id: artMouseArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        root.vinylMode = !root.vinylMode;
                     }
                 }
             }
