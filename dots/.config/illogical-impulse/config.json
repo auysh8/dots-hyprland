@@ -114,7 +114,7 @@
     "transitionDurationMs": 2350,
     "transitionEasingMode": "customBezier",
     "wallpaperAnimation": "wp_disc",
-    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/cat.png",
+    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/plane.png",
     "widgets": {
       "calendar": {
         "enable": true,
@@ -234,8 +234,8 @@
         "y": 37.17578125
       },
       "visualizer": {
-        "amplitude": 2,
-        "dynamicAlbumColors": true,
+        "amplitude": 1.0,
+        "dynamicAlbumColors": false,
         "enable": true,
         "placementStrategy": "free",
         "style": "ribbon",

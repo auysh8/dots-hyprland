@@ -27,21 +27,17 @@ AbstractBackgroundWidget {
         id: mediaArtContext
     }
 
-    readonly property color appleCyan: "#00F5D4"
-    readonly property color appleMagenta: "#F72585"
-    readonly property color appleViolet: "#7209B7"
-
     readonly property color waveColor1: (root.dynamicAlbumColors && root.isPlaying)
         ? mediaArtContext.firstGlowColor
-        : appleCyan
+        : Appearance.colors.colPrimary
 
     readonly property color waveColor2: (root.dynamicAlbumColors && root.isPlaying)
         ? mediaArtContext.secondGlowColor
-        : appleMagenta
+        : Appearance.colors.colSecondary
 
     readonly property color waveColor3: (root.dynamicAlbumColors && root.isPlaying)
         ? mediaArtContext.thirdGlowColor
-        : appleViolet
+        : Appearance.colors.colTertiary
 
     // Continuous time animation for fluid wave motion
     property real time: 0.0

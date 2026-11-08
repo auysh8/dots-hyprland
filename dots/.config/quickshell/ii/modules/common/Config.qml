@@ -273,7 +273,7 @@ Singleton {
                         property real y: 0
                         property string style: "ribbon" // "ribbon" | "bars"
                         property real amplitude: 1.0
-                        property bool dynamicAlbumColors: true
+                        property bool dynamicAlbumColors: false
                     }
                     property JsonObject customImage: JsonObject {
                         property bool enable: false
