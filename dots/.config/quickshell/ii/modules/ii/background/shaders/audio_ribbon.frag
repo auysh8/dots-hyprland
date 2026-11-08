@@ -3,8 +3,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  *
  * Pure Ambient Audio Underglow Shader
- * Eliminates all wireframe lines in favor of a soft, diffuse, atmospheric light pool
- * that breathes rhythmically along the bottom bezel using system shell colors.
+ * Full-bleed atmospheric light pool covering the entire bottom horizon from edge to edge
+ * with balanced high-frequency response and system shell Material You colors.
  */
 #version 450
 
@@ -91,18 +91,21 @@ void main() {
     float x = uv.x;
     float y = uv.y;
 
-    float spec = sampleSmoothSpectrum(x);
+    // Harmonious spectral envelope: mix local frequency with global music energy
+    // so the right side (treble) is always actively illuminated and never dies out
+    float localSpec = sampleSmoothSpectrum(x);
+    float spec = mix(localSpec, audioOverall, 0.38);
     float amp = clamp(amplitude, 0.4, 2.5);
 
     // Subtle, organic fluid tides along the bottom horizon
-    float drift1 = sin(x * 3.0 - time * 0.8) * 0.5 + 0.5;
-    float drift2 = cos(x * 4.5 + time * 1.1) * 0.5 + 0.5;
+    float drift1 = sin(x * 2.8 - time * 0.7) * 0.5 + 0.5;
+    float drift2 = cos(x * 3.6 + time * 0.9) * 0.5 + 0.5;
 
-    // Vertical height reach of the underglow (from bottom y = 1.0 upward):
-    // Resting baseline: ~0.08 height
-    // Dynamic sound swell: reaches up to ~0.35 on heavy bass kicks
-    float heightReach = 0.06 + (spec * 0.32 * amp) + (drift1 * 0.03);
-    heightReach = max(0.04, heightReach);
+    // Full-bleed vertical height reach of the underglow (from bottom y = 1.0 upward):
+    // Resting baseline: ~0.09 height
+    // Dynamic sound swell: reaches up to ~0.38 on heavy beats
+    float heightReach = 0.08 + (spec * 0.30 * amp) + (drift1 * 0.025);
+    heightReach = max(0.06, heightReach);
 
     // Distance from the bottom screen edge (0 at bottom, 1 at top)
     float distFromBottom = clamp(1.0 - y, 0.0, 1.0);
@@ -110,8 +113,8 @@ void main() {
     // Pure diffuse exponential falloff (zero wire lines - pure soft light pool)
     float lightIntensity = exp(-distFromBottom / heightReach);
 
-    // Secondary deep ambient pool directly at the bezel
-    float bezelPool = pow(clamp(y, 0.0, 1.0), 6.0) * (0.25 + audioOverall * 0.35);
+    // Deep ambient pool directly along the bottom bezel (solid across 100% of the screen width)
+    float bezelPool = pow(clamp(y, 0.0, 1.0), 5.0) * (0.30 + audioOverall * 0.40);
 
     // Shell Color Horizon (System Material You Theme Palette)
     // Smooth horizontal gradient transitioning from Primary -> Secondary -> Tertiary
@@ -119,8 +122,8 @@ void main() {
     vec3 c2 = color2.rgb;
     vec3 c3 = color3.rgb;
 
-    // Organic harmonic color flow across the screen
-    float colorT = clamp(x + sin(time * 0.3 + x * 2.0) * 0.12, 0.0, 1.0);
+    // Organic harmonic color flow across the entire horizontal span
+    float colorT = clamp(x + sin(time * 0.25 + x * 1.8) * 0.10, 0.0, 1.0);
     vec3 ambientColor;
     if (colorT < 0.5) {
         ambientColor = mix(c1, c2, colorT * 2.0);
@@ -129,18 +132,14 @@ void main() {
     }
 
     // Blend into final diffuse light
-    vec3 finalRgb = ambientColor * (lightIntensity * 0.65 + bezelPool * 0.35);
-
-    // Soft edge roll-off near display corners
-    float edgeFade = smoothstep(0.0, 0.04, x) * smoothstep(1.0, 0.96, x);
-    finalRgb *= edgeFade;
+    vec3 finalRgb = ambientColor * (lightIntensity * 0.65 + bezelPool * 0.40);
 
     // 24-bit PRNG micro-grain to ensure silk-smooth gradient without banding
     float noise = pixelGrain(uvec2(floor(uv * resolution)));
     finalRgb += (noise - 0.5) * 0.012;
 
-    // Alpha: gentle, non-intrusive atmospheric opacity (max ~0.50 on heavy beats)
-    float alpha = clamp((lightIntensity * 0.70 + bezelPool * 0.40) * edgeFade, 0.0, 0.55);
+    // Alpha: full-bleed continuous coverage across 100% of the bottom edge (no edge fade cutoffs)
+    float alpha = clamp(lightIntensity * 0.70 + bezelPool * 0.45, 0.0, 0.60);
 
     fragColor = vec4(finalRgb, alpha) * qt_Opacity;
 }

@@ -89,15 +89,15 @@ AbstractBackgroundWidget {
         let b6 = Math.min(1.0, getAvg(9, 11) * 1.25);
         let b7 = Math.min(1.0, getAvg(12, 14) * 1.3);
 
-        let b8 = Math.min(1.0, getAvg(15, 18) * 1.35);
-        let b9 = Math.min(1.0, getAvg(19, 22) * 1.4);
-        let b10 = Math.min(1.0, getAvg(23, 27) * 1.5);
-        let b11 = Math.min(1.0, getAvg(28, 32) * 1.6);
+        let b8 = Math.min(1.0, Math.pow(getAvg(15, 18) * 1.8, 0.9));
+        let b9 = Math.min(1.0, Math.pow(getAvg(19, 22) * 2.2, 0.9));
+        let b10 = Math.min(1.0, Math.pow(getAvg(23, 27) * 2.8, 0.85));
+        let b11 = Math.min(1.0, Math.pow(getAvg(28, 32) * 3.4, 0.85));
 
-        let b12 = Math.min(1.0, getAvg(33, 37) * 1.7);
-        let b13 = Math.min(1.0, getAvg(38, 41) * 1.8);
-        let b14 = Math.min(1.0, getAvg(42, 45) * 1.9);
-        let b15 = Math.min(1.0, getAvg(46, 49) * 2.0);
+        let b12 = Math.min(1.0, Math.pow(getAvg(33, 37) * 4.0, 0.85));
+        let b13 = Math.min(1.0, Math.pow(getAvg(38, 41) * 4.6, 0.85));
+        let b14 = Math.min(1.0, Math.pow(getAvg(42, 45) * 5.2, 0.85));
+        let b15 = Math.min(1.0, Math.pow(getAvg(46, 49) * 5.8, 0.85));
 
         audioBands0 = Qt.vector4d(b0, b1, b2, b3);
         audioBands1 = Qt.vector4d(b4, b5, b6, b7);
