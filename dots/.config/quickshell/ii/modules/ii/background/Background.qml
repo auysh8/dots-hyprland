@@ -212,7 +212,7 @@ Variants {
         property string currentWallpaperSource: Config.options.background.wallpaperPath
         property string previousWallpaperSource: Config.options.background.wallpaperPath
         property real transitionProgress: 1.0
-        property var shaderList: ["circlePit", "circleSelect", "magic", "Doom", "Peel", "transition", "pixelate", "stripes", "crt", "dissolve", "glitch", "ripple", "shatter", "wp_iris_bloom", "wp_portal", "wp_disc", "wp_wipe"]
+        property var shaderList: ["circlePit", "circleSelect", "magic", "Doom", "Peel", "transition", "pixelate", "stripes", "crt", "dissolve", "glitch", "ripple", "shatter", "wp_iris_bloom", "wp_portal", "wp_disc", "wp_wipe", "wp_pixelate", "wp_stripes", "wp_fade"]
         property string currentShader: "magic"
         property string wallpaperAnimation: Config.options.background.wallpaperAnimation ?? "random"
         property real transitionCenterX: 0.5
@@ -605,6 +605,8 @@ Variants {
                 property real imageWidth2: width
                 property real imageHeight2: height
                 property vector4d fillColor: Qt.vector4d(0, 0, 0, 1)
+                property real stripeCount: 16.0
+                property real angle: 35.0
 
                 fragmentShader: bgRoot.wallpaperAnimation !== ""
                     ? Qt.resolvedUrl(`shaders/${bgRoot.currentShader}.frag.qsb`)

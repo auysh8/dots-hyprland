@@ -343,6 +343,9 @@ ContentPage {
                         { displayName: Translation.tr("Portal"), icon: "cyclone", value: "wp_portal" },
                         { displayName: Translation.tr("Disc"), icon: "radio_button_checked", value: "wp_disc" },
                         { displayName: Translation.tr("Wipe"), icon: "swipe", value: "wp_wipe" },
+                        { displayName: Translation.tr("Modern Pixelate"), icon: "grain", value: "wp_pixelate" },
+                        { displayName: Translation.tr("Venetian Stripes"), icon: "view_week", value: "wp_stripes" },
+                        { displayName: Translation.tr("Cinematic Fade"), icon: "gradient", value: "wp_fade" },
                         { displayName: Translation.tr("Random"), icon: "shuffle", value: "random" },
                     ]
                     currentValue: Config.options.background.wallpaperAnimation
