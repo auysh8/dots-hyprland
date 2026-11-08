@@ -114,7 +114,7 @@
     "transitionDurationMs": 2350,
     "transitionEasingMode": "customBezier",
     "wallpaperAnimation": "wp_disc",
-    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/plane.png",
+    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/Serene Meadow Rest with Dog.png",
     "widgets": {
       "calendar": {
         "enable": true,
@@ -160,7 +160,7 @@
         "quote": {
           "enable": true,
           "followClock": false,
-          "text": "Perform your duty, and leave the rest to God."
+          "text": "Work is worship."
         },
         "showOnlyWhenLocked": false,
         "style": "cookie",
@@ -190,9 +190,9 @@
         "showControls": true,
         "showLyrics": false,
         "showTitles": true,
-        "sizeMode": "1x2",
-        "x": 1620,
-        "y": 312
+        "sizeMode": "1x3",
+        "x": 1500,
+        "y": 348
       },
       "notes": {
         "enable": false,
@@ -223,7 +223,7 @@
       "todo": {
         "enable": true,
         "placementStrategy": "free",
-        "x": 1620,
+        "x": 1644,
         "y": 720
       },
       "userCard": {

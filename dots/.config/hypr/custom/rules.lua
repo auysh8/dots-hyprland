@@ -1,12 +1,11 @@
 hl.layer_rule({ match = { namespace = ".*" }, xray = false })
 
--- App Opacity Rules: Match Quickshell layer opacity (0.88)
-hl.window_rule({ match = { class = ".*" }, opacity = 0.88 })
-hl.window_rule({ match = { title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)$" }, opacity = 1.0 })
+-- App Opacity Rules: Disabled (all apps opaque / default opacity)
+-- hl.window_rule({ match = { class = ".*" }, opacity = 0.88 })
+-- hl.window_rule({ match = { title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)$" }, opacity = 1.0 })
 
-
+-- Enable window blur globally (so apps with transparency like Dolphin, Kitty, Sonora have proper blur)
 hl.window_rule({match = {class = ".*"}, no_blur = false})
-
 hl.window_rule({match = {class = "^()$", title = "^()$"}, no_blur = false})
 
 hl.layer_rule({match = {namespace = "lyrics-layer"}, blur = true})
