@@ -507,11 +507,13 @@ Scope {
                     repeat: false
                 }
 
-                // Liquid Morph Surface for satellite detachment
+                // Keystone Unified Liquid Capillary Morph Surface for Dual Satellites
                 PillMorphSurface {
                     id: islandMorphSurface
                     anchors.fill: parent
-                    visible: islandContainer.mode === 0 && !islandContainer.expanded && islandSatellite && islandSatellite.morphProgress > 0.001 && islandSatellite.morphProgress < 0.999
+                    readonly property bool rightMorphing: Boolean(islandSatellite && islandSatellite.morphProgress > 0.001 && islandSatellite.morphProgress < 0.999)
+                    readonly property bool leftMorphing: Boolean(islandPrivacySatellite && islandPrivacySatellite.morphProgress > 0.001 && islandPrivacySatellite.morphProgress < 0.999)
+                    visible: islandContainer.mode === 0 && !islandContainer.expanded && (rightMorphing || leftMorphing)
                     opacity: visible ? 1.0 : 0.0
                     surfaceColor: (typeof islandBackground !== "undefined" && islandBackground) ? islandBackground.bgColor : Appearance.colors.colLayer0
 
@@ -519,28 +521,17 @@ Scope {
                     mainSize: Qt.vector2d(islandPill.width, islandPill.height)
                     mainRadius: (typeof islandBackground !== "undefined" && islandBackground) ? islandBackground.cornerRadius : islandPill.height / 2
 
-                    satelliteCenter: Qt.vector2d(islandSatellite.x + islandSatellite.width / 2, islandSatellite.y + islandSatellite.height / 2)
-                    satelliteSize: Qt.vector2d(islandSatellite.width, islandSatellite.height)
-                    satelliteRadius: islandSatellite.height / 2
-                    blendRadius: islandSatellite.currentBlendRadius
-                }
+                    // Right Satellite (+X)
+                    rightSatelliteCenter: rightMorphing ? Qt.vector2d(islandSatellite.x + islandSatellite.width / 2, islandSatellite.y + islandSatellite.height / 2) : Qt.vector2d(0, 0)
+                    rightSatelliteSize: rightMorphing ? Qt.vector2d(islandSatellite.width, islandSatellite.height) : Qt.vector2d(0, 0)
+                    rightSatelliteRadius: rightMorphing ? islandSatellite.height / 2 : 0
+                    rightBlendRadius: rightMorphing ? islandSatellite.currentBlendRadius : 0
 
-                // Liquid Morph Surface for Left Privacy Satellite detachment
-                PillMorphSurface {
-                    id: islandLeftMorphSurface
-                    anchors.fill: parent
-                    visible: islandContainer.mode === 0 && !islandContainer.expanded && islandPrivacySatellite && islandPrivacySatellite.morphProgress > 0.001 && islandPrivacySatellite.morphProgress < 0.999
-                    opacity: visible ? 1.0 : 0.0
-                    surfaceColor: (typeof islandBackground !== "undefined" && islandBackground) ? islandBackground.bgColor : Appearance.colors.colLayer0
-
-                    mainCenter: Qt.vector2d(islandPill.x + islandPill.width / 2, islandPill.y + islandPill.height / 2)
-                    mainSize: Qt.vector2d(islandPill.width, islandPill.height)
-                    mainRadius: (typeof islandBackground !== "undefined" && islandBackground) ? islandBackground.cornerRadius : islandPill.height / 2
-
-                    satelliteCenter: Qt.vector2d(islandPrivacySatellite.x + islandPrivacySatellite.width / 2, islandPrivacySatellite.y + islandPrivacySatellite.height / 2)
-                    satelliteSize: Qt.vector2d(islandPrivacySatellite.width, islandPrivacySatellite.height)
-                    satelliteRadius: islandPrivacySatellite.height / 2
-                    blendRadius: islandPrivacySatellite.currentBlendRadius
+                    // Left Satellite (-X)
+                    leftSatelliteCenter: leftMorphing ? Qt.vector2d(islandPrivacySatellite.x + islandPrivacySatellite.width / 2, islandPrivacySatellite.y + islandPrivacySatellite.height / 2) : Qt.vector2d(0, 0)
+                    leftSatelliteSize: leftMorphing ? Qt.vector2d(islandPrivacySatellite.width, islandPrivacySatellite.height) : Qt.vector2d(0, 0)
+                    leftSatelliteRadius: leftMorphing ? islandPrivacySatellite.height / 2 : 0
+                    leftBlendRadius: leftMorphing ? islandPrivacySatellite.currentBlendRadius : 0
                 }
 
                 // The Island Pill
