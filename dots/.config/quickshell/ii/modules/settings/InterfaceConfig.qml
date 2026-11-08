@@ -606,14 +606,26 @@ ContentPage {
             tooltip: Translation.tr("Choose the background backdrop style for the expanded media player in Dynamic Island")
 
             ConfigSelectionArray {
-                currentValue: Config.options.media.islandBackgroundStyle ?? "glow"
+                currentValue: Config.options.media.islandBackgroundStyle
                 onSelected: newValue => {
                     Config.options.media.islandBackgroundStyle = newValue;
                 }
                 options: [
-                    { value: "glow", text: Translation.tr("Ambient Glow (Zen Shader)"), icon: "blur_on" },
-                    { value: "coverArt", text: Translation.tr("Cover Art Image"), icon: "image" },
-                    { value: "none", text: Translation.tr("Clean Dark"), icon: "dark_mode" },
+                    {
+                        displayName: Translation.tr("Ambient Glow"),
+                        icon: "blur_on",
+                        value: "glow"
+                    },
+                    {
+                        displayName: Translation.tr("Cover Art"),
+                        icon: "image",
+                        value: "coverArt"
+                    },
+                    {
+                        displayName: Translation.tr("Clean Dark"),
+                        icon: "dark_mode",
+                        value: "none"
+                    }
                 ]
             }
         }

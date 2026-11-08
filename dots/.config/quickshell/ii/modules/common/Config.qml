@@ -526,6 +526,7 @@ Singleton {
                 property bool filterDuplicatePlayers: true
                 property string preferredPlayer: ""
                 property string progressBarStyle: "fluid"
+                property string islandBackgroundStyle: "glow"
             }
 
             property JsonObject networking: JsonObject {
