@@ -12,12 +12,12 @@ local qsIsAlive = qsIpcCall .. " TEST_ALIVE"
 hl.bind("SUPER + Space", hl.dsp.global("quickshell:spotlightToggle"), { description = "Shell: Toggle Spotlight search" })
 hl.bind("SUPER + Space", hl.dsp.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel"))
 
-hl.bind("SUPER + SUPER_L", hl.dsp.global("quickshell:searchToggleRelease"), { description = "Shell: Toggle overview" })
-hl.bind("SUPER + SUPER_R", hl.dsp.global("quickshell:searchToggleRelease"))
-hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel"))
-hl.bind("SUPER + SUPER_R", hl.dsp.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel"))
+hl.bind("SUPER + SUPER_L", hl.dsp.global("quickshell:searchToggle"), { release = true, description = "Shell: Toggle overview" })
+hl.bind("SUPER + SUPER_R", hl.dsp.global("quickshell:searchToggle"), { release = true })
+hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel"), { release = true })
+hl.bind("SUPER + SUPER_R", hl.dsp.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel"), { release = true })
 
--- Interrupt overview trigger on release when combo'd with mouse or other keys
+-- Interrupt overview trigger on release when combo'd with mouse
 hl.bind("SUPER + mouse:272", hl.dsp.global("quickshell:searchToggleReleaseInterrupt"), { transparent = true })
 hl.bind("SUPER + mouse:273", hl.dsp.global("quickshell:searchToggleReleaseInterrupt"), { transparent = true })
 hl.bind("SUPER + mouse:274", hl.dsp.global("quickshell:searchToggleReleaseInterrupt"), { transparent = true })
@@ -28,7 +28,6 @@ hl.bind("SUPER + mouse_up",  hl.dsp.global("quickshell:searchToggleReleaseInterr
 hl.bind("SUPER + mouse_down",hl.dsp.global("quickshell:searchToggleReleaseInterrupt"), { transparent = true })
 hl.bind("CTRL + SUPER_L",    hl.dsp.global("quickshell:searchToggleReleaseInterrupt"), { transparent = true })
 hl.bind("CTRL + SUPER_R",    hl.dsp.global("quickshell:searchToggleReleaseInterrupt"), { transparent = true })
-hl.bind("SUPER + catchall",  hl.dsp.global("quickshell:searchToggleReleaseInterrupt"), { transparent = true, non_consuming = true })
 
 hl.bind("SUPER_L", hl.dsp.global("quickshell:workspaceNumber"), { ignore_mods = true, transparent = true })
 hl.bind("SUPER_R", hl.dsp.global("quickshell:workspaceNumber"), { ignore_mods = true, transparent = true })

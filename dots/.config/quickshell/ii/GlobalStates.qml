@@ -59,6 +59,7 @@ Singleton {
 
         onPressed: {
             root.superDown = true
+            root.superReleaseMightTrigger = true
         }
         onReleased: {
             root.superDown = false

@@ -132,6 +132,10 @@ Scope {
         description: "Toggles overview on press"
 
         onPressed: {
+            if (!GlobalStates.superReleaseMightTrigger || GlobalStates.spotlightOpen) {
+                GlobalStates.superReleaseMightTrigger = true;
+                return;
+            }
             GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
         }
     }
@@ -183,7 +187,7 @@ Scope {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name === "movewindow" || event.name === "movewindowv2") {
+            if (["movewindow", "movewindowv2", "openwindow", "closewindow", "changefloatingmode", "workspace"].indexOf(event.name) !== -1) {
                 GlobalStates.superReleaseMightTrigger = false;
             }
         }
