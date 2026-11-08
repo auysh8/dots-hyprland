@@ -15,7 +15,7 @@ hl.config({
             ignore_opacity = true,
             aurora = {
                 speed = 1.2,
-                intensity = 0.55
+                intensity = 1.0
             }
         }
     }
