@@ -120,6 +120,18 @@ AbstractBackgroundWidget {
             NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
         }
 
+        AmbientMediaGlow {
+            anchors.fill: parent
+            firstColor: mediaContext.firstGlowColor
+            secondColor: mediaContext.secondGlowColor
+            thirdColor: mediaContext.thirdGlowColor
+            baseColor: Appearance.colors.colLayer0
+            baseOpacity: 0.85
+            grain: 0.22
+            isPlaying: Boolean(root.currentPlayer && root.currentPlayer.isPlaying)
+            cornerRadius: card.radius
+        }
+
         Loader {
             anchors.fill: parent
             sourceComponent: {

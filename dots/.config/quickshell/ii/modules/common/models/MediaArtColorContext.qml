@@ -193,7 +193,7 @@ Item {
     ColorQuantizer {
         id: colorQuantizer
         source: root.displayedArtFilePath
-        depth: 0
+        depth: 2
         rescaleSize: 1
     }
 
@@ -238,9 +238,25 @@ Item {
     property color pillColor: _srcPillColor
     property color pillContentColor: _srcPillContentColor
 
+    // Dynamic Glow Palette Tokens for Ambient Shaders
+    readonly property color _srcFirstGlowColor: root.extractedColor
+    readonly property color _srcSecondGlowColor: (colorQuantizer.colors && colorQuantizer.colors.length > 1)
+        ? colorQuantizer.colors[1]
+        : blendedColors.colSecondary
+    readonly property color _srcThirdGlowColor: (colorQuantizer.colors && colorQuantizer.colors.length > 2)
+        ? colorQuantizer.colors[2]
+        : blendedColors.colSecondaryContainer
+
+    property color firstGlowColor: _srcFirstGlowColor
+    property color secondGlowColor: _srcSecondGlowColor
+    property color thirdGlowColor: _srcThirdGlowColor
+
     Behavior on backgroundColor { ColorAnimation { duration: 800; easing.type: Easing.OutCubic } }
     Behavior on contentColor { ColorAnimation { duration: 800; easing.type: Easing.OutCubic } }
     Behavior on secondaryContentColor { ColorAnimation { duration: 800; easing.type: Easing.OutCubic } }
     Behavior on pillColor { ColorAnimation { duration: 800; easing.type: Easing.OutCubic } }
     Behavior on pillContentColor { ColorAnimation { duration: 800; easing.type: Easing.OutCubic } }
+    Behavior on firstGlowColor { ColorAnimation { duration: 800; easing.type: Easing.OutCubic } }
+    Behavior on secondGlowColor { ColorAnimation { duration: 800; easing.type: Easing.OutCubic } }
+    Behavior on thirdGlowColor { ColorAnimation { duration: 800; easing.type: Easing.OutCubic } }
 }

@@ -108,9 +108,22 @@ Item { // Player instance
             }
         }
 
+        AmbientMediaGlow {
+            anchors.fill: parent
+            firstColor: mediaContext.firstGlowColor
+            secondColor: mediaContext.secondGlowColor
+            thirdColor: mediaContext.thirdGlowColor
+            baseColor: Appearance.colors.colLayer0
+            baseOpacity: 0.88
+            grain: 0.22
+            isPlaying: Boolean(root.player && root.player.isPlaying)
+            cornerRadius: background.radius
+        }
+
         StyledImage {
             id: blurredArt
             anchors.fill: parent
+            opacity: 0.25
             source: root.displayedArtFilePath
             fillMode: Image.PreserveAspectCrop
             cache: false

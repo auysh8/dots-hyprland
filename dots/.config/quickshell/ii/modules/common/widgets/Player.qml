@@ -78,9 +78,19 @@ Item {
     ColorQuantizer {
         id: colorQuantizer
         source: root.displayedArtFilePath
-        depth: 0
+        depth: 2
         rescaleSize: 1
     }
+
+    readonly property color firstGlowColor: (colorQuantizer.colors && colorQuantizer.colors.length > 0)
+        ? colorQuantizer.colors[0]
+        : root.artDominantColor
+    readonly property color secondGlowColor: (colorQuantizer.colors && colorQuantizer.colors.length > 1)
+        ? colorQuantizer.colors[1]
+        : blendedColors.colSecondary
+    readonly property color thirdGlowColor: (colorQuantizer.colors && colorQuantizer.colors.length > 2)
+        ? colorQuantizer.colors[2]
+        : blendedColors.colSecondaryContainer
 
     StyledRectangularShadow {
         target: background
@@ -102,9 +112,22 @@ Item {
             }
         }
 
+        AmbientMediaGlow {
+            anchors.fill: parent
+            firstColor: root.firstGlowColor
+            secondColor: root.secondGlowColor
+            thirdColor: root.thirdGlowColor
+            baseColor: Appearance.colors.colLayer0
+            baseOpacity: 0.88
+            grain: 0.22
+            isPlaying: Boolean(root.player && root.player.isPlaying)
+            cornerRadius: background.radius
+        }
+
         Image {
             id: blurredArt
             anchors.fill: parent
+            opacity: 0.25
             source: root.displayedArtFilePath
             sourceSize.width: background.width
             sourceSize.height: background.height
