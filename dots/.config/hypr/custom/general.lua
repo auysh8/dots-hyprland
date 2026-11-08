@@ -1,11 +1,11 @@
 -- Custom general settings
 
--- Apple / Windows Fluent Acrylic Glass Blur
+-- Aurora Borealis Dynamic Glass Blur
 hl.config({
     decoration = {
         blur = {
             enabled = true,
-            variant = "acrylic",
+            variant = "aurora",
             size = 10,
             passes = 3,
             vibrancy = 0.6,
@@ -13,11 +13,9 @@ hl.config({
             brightness = 1.0,
             popups = true,
             ignore_opacity = true,
-            acrylic = {
-                refraction = 0.04,
-                aberration = 0.025,
-                clarity = 0.0,
-                bulb = 48.0
+            aurora = {
+                speed = 1.2,
+                intensity = 0.55
             }
         }
     }
