@@ -118,7 +118,7 @@ Item {
             secondColor: root.secondGlowColor
             thirdColor: root.thirdGlowColor
             baseColor: Appearance.colors.colLayer0
-            baseOpacity: 0.88
+            baseOpacity: 0.42
             grain: 0.22
             isPlaying: Boolean(root.player && root.player.isPlaying)
             cornerRadius: background.radius

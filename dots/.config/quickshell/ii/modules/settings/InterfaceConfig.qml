@@ -628,6 +628,20 @@ ContentPage {
                     }
                 ]
             }
+
+            ConfigSlider {
+                enabled: Config.options.media.islandBackgroundStyle === "glow"
+                text: Translation.tr("Glow Intensity")
+                buttonIcon: "brightness_medium"
+                usePercentTooltip: true
+                from: 0.15
+                to: 0.80
+                stepSize: 0.05
+                value: Config.options.media.islandGlowBrightness
+                onValueChanged: {
+                    Config.options.media.islandGlowBrightness = value;
+                }
+            }
         }
 
         ContentSubsection {

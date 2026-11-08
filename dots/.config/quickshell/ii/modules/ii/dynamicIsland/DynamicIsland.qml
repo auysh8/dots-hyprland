@@ -1223,7 +1223,7 @@ Scope {
                                 secondColor: dynamicMediaColorContext.secondGlowColor
                                 thirdColor: dynamicMediaColorContext.thirdGlowColor
                                 baseColor: Appearance.colors.colLayer0
-                                baseOpacity: 0.85
+                                baseOpacity: Config.options.media.islandGlowBrightness ?? 0.38
                                 grain: 0.20
                                 isPlaying: Boolean(islandContainer.activePlayer && islandContainer.activePlayer.isPlaying)
                                 cornerRadius: islandBackground.radius

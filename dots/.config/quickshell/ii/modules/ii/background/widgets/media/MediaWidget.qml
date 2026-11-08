@@ -126,7 +126,7 @@ AbstractBackgroundWidget {
             secondColor: mediaContext.secondGlowColor
             thirdColor: mediaContext.thirdGlowColor
             baseColor: Appearance.colors.colLayer0
-            baseOpacity: 0.85
+            baseOpacity: 0.45
             grain: 0.22
             isPlaying: Boolean(root.currentPlayer && root.currentPlayer.isPlaying)
             cornerRadius: card.radius

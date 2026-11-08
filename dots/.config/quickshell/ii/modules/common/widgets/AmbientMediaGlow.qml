@@ -12,7 +12,7 @@ Item {
     property color secondColor: Appearance.colors.colSecondary
     property color thirdColor: Appearance.colors.colSecondaryContainer
     property color baseColor: Appearance.colors.colLayer0
-    property real baseOpacity: 0.82
+    property real baseOpacity: 0.38
     property real grain: 0.22
     property real cornerRadius: 0
     property bool isPlaying: false
@@ -29,7 +29,7 @@ Item {
     }
 
     readonly property real effectiveOpacity: (root.isPlaying && root.breathing)
-        ? Math.min(1.0, root.baseOpacity + root.pulseProgress * 0.15)
+        ? Math.min(1.0, root.baseOpacity + root.pulseProgress * 0.06)
         : root.baseOpacity
 
     layer.enabled: root.cornerRadius > 0

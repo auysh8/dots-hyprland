@@ -527,6 +527,7 @@ Singleton {
                 property string preferredPlayer: ""
                 property string progressBarStyle: "fluid"
                 property string islandBackgroundStyle: "glow"
+                property real islandGlowBrightness: 0.38
             }
 
             property JsonObject networking: JsonObject {
