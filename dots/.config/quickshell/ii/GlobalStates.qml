@@ -63,6 +63,14 @@ Singleton {
         }
         onReleased: {
             root.superDown = false
+            if (root.superReleaseMightTrigger && !root.spotlightOpen) {
+                root.superReleaseMightTrigger = false;
+                if (Config?.options?.panelFamily === "waffle") {
+                    root.searchOpen = !root.searchOpen;
+                } else {
+                    root.overviewOpen = !root.overviewOpen;
+                }
+            }
         }
     }
 }

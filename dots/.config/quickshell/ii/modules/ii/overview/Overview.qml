@@ -136,6 +136,7 @@ Scope {
                 GlobalStates.superReleaseMightTrigger = true;
                 return;
             }
+            GlobalStates.superReleaseMightTrigger = false;
             GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
         }
     }
