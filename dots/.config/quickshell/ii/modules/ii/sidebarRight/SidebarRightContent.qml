@@ -70,20 +70,6 @@ Item {
         border.color: Appearance.colors.colLayer0Border
         radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
-        PrismaticGlassCard {
-            anchors.fill: parent
-            cornerRadius: sidebarRightBackground.radius
-            tintColor: Appearance.colors.colLayer0
-            borderColor: Appearance.colors.colLayer0Border
-            borderWidth: (Config.options?.appearance?.borderless ?? true) ? 1.0 : 1.4
-            chromaticSpread: 1.2
-            noiseGrain: 0.022
-            specularIntensity: 0.28
-            causticIntensity: 0.06
-            meniscusDepth: 4.0
-            glassOpacity: 0.90
-        }
-
         property real blurRadius: root.anyDialogOpen ? 48 : 0
         Behavior on blurRadius { NumberAnimation { duration: 300; easing.type: Easing.OutQuad } }
         layer.enabled: blurRadius > 0

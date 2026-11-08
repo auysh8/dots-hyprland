@@ -231,26 +231,6 @@ Rectangle {
             onTriggered: dialogBackground.opacity = 0  // Then fade out
         }
 
-        PrismaticGlassCard {
-            id: dialogGlass
-            anchors.fill: parent
-            cornerRadius: dialogBackground.radius
-            tintColor: dialogBackground.color
-            borderColor: Appearance.colors.colOutlineVariant
-            borderWidth: 1.2
-            chromaticSpread: 1.4
-            noiseGrain: 0.028
-            specularIntensity: 0.35
-            causticIntensity: 0.10
-            meniscusDepth: 4.5
-            glassOpacity: 0.95
-            visible: opacity > 0
-            opacity: root.show ? 1 : 0
-            Behavior on opacity {
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-            }
-        }
-
         MouseArea { // So clicking inside the dialog won't dismiss
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
