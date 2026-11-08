@@ -68,6 +68,7 @@ Item {
 
     function setSearchingText(text) {
         searchBar.searchInput.text = text;
+        searchBar.searchInput.cursorPosition = text.length;
         LauncherSearch.query = text;
     }
 

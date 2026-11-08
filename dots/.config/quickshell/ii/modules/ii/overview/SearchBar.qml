@@ -114,6 +114,7 @@ Item {
 
     function forceFocus() {
         searchInput.forceActiveFocus();
+        searchInput.cursorPosition = searchInput.text.length;
     }
 
     enum SearchPrefixType { Action, App, Clipboard, Emojis, Math, ShellCommand, WebSearch, DefaultSearch }

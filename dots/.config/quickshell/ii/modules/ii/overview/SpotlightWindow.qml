@@ -134,12 +134,15 @@ Scope {
             required property var modelData
             screen: modelData
 
+            readonly property HyprlandMonitor monitor: Hyprland.monitorFor(window.screen)
+            readonly property bool isFocusedScreen: (Quickshell.screens.length <= 1) || (Hyprland.focusedMonitor?.id == monitor?.id) || (Hyprland.focusedMonitor?.name === modelData.name)
+
             visible: root.showSpotlight || root.closing
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
             WlrLayershell.namespace: "quickshell:spotlight"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: (root.showSpotlight && !root.closing) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: (root.showSpotlight && !root.closing && isFocusedScreen) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             color: "transparent"
 
             anchors {
@@ -173,11 +176,13 @@ Scope {
                 if (grabActive) {
                     delayedGrabTimer.restart();
                     Qt.callLater(() => {
-                        if (root.initialSearchText !== "") {
-                            searchWidget.setSearchingText(root.initialSearchText);
-                            root.initialSearchText = "";
+                        if (isFocusedScreen) {
+                            if (root.initialSearchText !== "") {
+                                searchWidget.setSearchingText(root.initialSearchText);
+                                root.initialSearchText = "";
+                            }
+                            searchWidget.focusSearchInput();
                         }
-                        searchWidget.focusSearchInput();
                     });
                 } else {
                     delayedGrabTimer.stop();
@@ -188,6 +193,10 @@ Scope {
             onVisibleChanged: {
                 if (!visible) {
                     searchWidget.cancelSearch();
+                } else if (isFocusedScreen) {
+                    Qt.callLater(() => {
+                        searchWidget.focusSearchInput();
+                    });
                 }
             }
 
