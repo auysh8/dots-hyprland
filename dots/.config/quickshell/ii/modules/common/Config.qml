@@ -528,6 +528,7 @@ Singleton {
                 property string progressBarStyle: "fluid"
                 property string islandBackgroundStyle: "glow"
                 property real islandGlowBrightness: 0.38
+                property bool audioReactiveGlow: true
             }
 
             property JsonObject networking: JsonObject {

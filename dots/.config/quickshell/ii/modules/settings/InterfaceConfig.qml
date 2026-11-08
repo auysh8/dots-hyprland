@@ -642,6 +642,16 @@ ContentPage {
                     Config.options.media.islandGlowBrightness = value;
                 }
             }
+
+            ConfigSwitch {
+                enabled: Config.options.media.islandBackgroundStyle === "glow"
+                buttonIcon: "graphic_eq"
+                text: Translation.tr("Music Reactive Beats")
+                checked: Config.options.media.audioReactiveGlow
+                onCheckedChanged: {
+                    Config.options.media.audioReactiveGlow = checked;
+                }
+            }
         }
 
         ContentSubsection {
