@@ -21,3 +21,7 @@ __pycache__/
 .devin/skills/
 config.bat
 node_modules
+
+.vscode/
+*.orc
+api.js
