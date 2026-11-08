@@ -45,6 +45,7 @@ Scope {
                 if (!GlobalStates.overviewOpen) {
                     GlobalFocusGrab.dismiss();
                 } else {
+                    GlobalStates.spotlightOpen = false;
                     GlobalFocusGrab.addDismissable(panelWindow);
                 }
             }
@@ -147,6 +148,7 @@ Scope {
         description: "Toggles overview on press"
 
         onPressed: {
+            GlobalStates.superReleaseMightTrigger = false;
             GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
         }
     }
@@ -159,7 +161,7 @@ Scope {
         }
 
         onReleased: {
-            if (!GlobalStates.superReleaseMightTrigger) {
+            if (!GlobalStates.superReleaseMightTrigger || GlobalStates.spotlightOpen) {
                 GlobalStates.superReleaseMightTrigger = true;
                 return;
             }

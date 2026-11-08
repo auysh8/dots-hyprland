@@ -48,10 +48,12 @@ Scope {
     }
 
     function toggleWindow() {
+        GlobalStates.superReleaseMightTrigger = false;
         if (GlobalStates.spotlightOpen) {
             closeWindow();
         } else {
             cancelClosing();
+            GlobalStates.overviewOpen = false;
             GlobalStates.spotlightOpen = true;
         }
     }
@@ -68,6 +70,7 @@ Scope {
     property string initialSearchText: ""
 
     function openWithPrefix(prefix) {
+        GlobalStates.superReleaseMightTrigger = false;
         if (GlobalStates.spotlightOpen && LauncherSearch.query.startsWith(prefix)) {
             closeWindow();
             return;
@@ -75,6 +78,7 @@ Scope {
         cancelClosing();
         initialSearchText = prefix;
         if (!GlobalStates.spotlightOpen) {
+            GlobalStates.overviewOpen = false;
             GlobalStates.spotlightOpen = true;
         } else {
             // Already open, direct update
@@ -85,7 +89,11 @@ Scope {
     IpcHandler {
         target: "spotlight"
         function toggle() { root.toggleWindow(); }
-        function open() { GlobalStates.spotlightOpen = true; }
+        function open() {
+            GlobalStates.superReleaseMightTrigger = false;
+            GlobalStates.overviewOpen = false;
+            GlobalStates.spotlightOpen = true;
+        }
         function close() { root.closeWindow(); }
         function clipboardToggle() { root.openWithPrefix(Config.options.search.prefix.clipboard); }
         function emojiToggle() { root.openWithPrefix(Config.options.search.prefix.emojis); }
@@ -94,19 +102,28 @@ Scope {
     GlobalShortcut {
         name: "spotlightToggle"
         description: "Toggle Spotlight search layer"
-        onPressed: root.toggleWindow()
+        onPressed: {
+            GlobalStates.superReleaseMightTrigger = false;
+            root.toggleWindow();
+        }
     }
 
     GlobalShortcut {
         name: "overviewClipboardToggle"
         description: "Toggle clipboard query on spotlight"
-        onPressed: root.openWithPrefix(Config.options.search.prefix.clipboard)
+        onPressed: {
+            GlobalStates.superReleaseMightTrigger = false;
+            root.openWithPrefix(Config.options.search.prefix.clipboard);
+        }
     }
 
     GlobalShortcut {
         name: "overviewEmojiToggle"
         description: "Toggle emoji query on spotlight"
-        onPressed: root.openWithPrefix(Config.options.search.prefix.emojis)
+        onPressed: {
+            GlobalStates.superReleaseMightTrigger = false;
+            root.openWithPrefix(Config.options.search.prefix.emojis);
+        }
     }
 
     Variants {
