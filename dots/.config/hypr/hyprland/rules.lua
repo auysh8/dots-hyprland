@@ -87,6 +87,11 @@ hl.window_rule({match = {class = "^(steam_app).*" }, immediate = true})
 -- No shadow for tiled windows
 hl.window_rule({match = {float = 0 }, no_shadow = true})
 
+-- Inhibit idle for media players and fullscreen windows (prevents sleep/lock when watching movies)
+hl.window_rule({ match = { class = "^(com\\.stremio\\.stremio|stremio)$" }, idle_inhibit = "focus" })
+hl.window_rule({ match = { class = "^(mpv|vlc|totem|celluloid)$" }, idle_inhibit = "focus" })
+hl.window_rule({ match = { fullscreen = 1 }, idle_inhibit = "fullscreen" })
+
 -- ######## Workspace rules ########
 hl.workspace_rule({ workspace = "special:special", gaps_out = 30 })
 
