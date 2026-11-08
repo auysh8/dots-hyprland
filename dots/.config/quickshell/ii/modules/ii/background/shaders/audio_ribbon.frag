@@ -3,8 +3,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  *
  * Soft Dynamic Audio Graph & Volumetric Underglow Shader
- * Synthesizes soaring, velvety soft frequency graph hills (zero sharp wires or laser lines),
- * translucent aurora dunes anchored to the bottom bezel, and system shell Material You colors.
+ * Synthesizes soaring, velvety soft frequency graph hills (zero white lines or harsh glow),
+ * pure shell theme colors, reduced translucent opacity, and full-bleed bottom bezel anchoring.
  */
 #version 450
 
@@ -71,13 +71,13 @@ float computeSoftHill(float y, float h) {
     float u = distFromBottom / max(0.01, h);
 
     if (u <= 1.0) {
-        // Inside the graph body: smooth rich gradient from bezel (1.0) up to crest (0.65)
-        return 1.0 - u * 0.35;
+        // Inside the graph body: smooth gradient from bezel (1.0) up to crest (0.60)
+        return 1.0 - u * 0.40;
     } else {
         // Above the crest: velvety exponential atmospheric fade (completely soft rolloff)
         float above = u - 1.0;
-        float fade = clamp(1.0 - above / 0.35, 0.0, 1.0);
-        return exp(-above / 0.14) * 0.65 * fade;
+        float fade = clamp(1.0 - above / 0.40, 0.0, 1.0);
+        return exp(-above / 0.16) * 0.60 * fade;
     }
 }
 
@@ -106,55 +106,54 @@ void main() {
 
     // 1. Soft Wave Hill 1: Rolling Bass Mountain Graph (Primary Shell Color)
     // Deep rolling harmonic wave that surges high on kicks & sub-bass
-    float waveShape1 = sin(x * 3.5 - time * 1.2) * 0.50 + cos(x * 2.0 + time * 0.7) * 0.50;
-    float bassEnergy = pow(specBass, 0.85) * 0.65 * amp;
-    float h1 = clamp(0.12 + bassEnergy * (0.65 + 0.35 * waveShape1) + audioOverall * 0.10, 0.05, 0.88);
+    float waveShape1 = sin(x * 3.4 - time * 1.1) * 0.50 + cos(x * 2.0 + time * 0.7) * 0.50;
+    float bassEnergy = pow(specBass, 0.85) * 0.55 * amp;
+    float h1 = clamp(0.10 + bassEnergy * (0.65 + 0.35 * waveShape1) + audioOverall * 0.08, 0.04, 0.82);
     float hill1 = computeSoftHill(y, h1);
 
     // 2. Soft Wave Hill 2: Mid-Range Melodic Graph (Secondary Shell Color)
     // Counter-flowing harmonic wave responding to vocals, guitars, synth leads
-    float waveShape2 = sin(x * 6.5 + time * 1.6 + 1.2) * 0.55 + cos(x * 4.0 - time * 1.0) * 0.45;
-    float midEnergy = pow(specMid, 0.85) * 0.58 * amp;
-    float h2 = clamp(0.10 + midEnergy * (0.60 + 0.40 * waveShape2) + audioOverall * 0.08, 0.04, 0.82);
+    float waveShape2 = sin(x * 6.2 + time * 1.5 + 1.2) * 0.55 + cos(x * 3.8 - time * 0.9) * 0.45;
+    float midEnergy = pow(specMid, 0.85) * 0.48 * amp;
+    float h2 = clamp(0.08 + midEnergy * (0.60 + 0.40 * waveShape2) + audioOverall * 0.06, 0.03, 0.75);
     float hill2 = computeSoftHill(y, h2);
 
     // 3. Soft Wave Hill 3: Treble / Shimmer Graph (Tertiary Shell Color)
     // Higher-frequency undulations dancing with percussion, hi-hats, reverb
-    float waveShape3 = sin(x * 10.5 - time * 2.1 + 2.4) * 0.60 + cos(x * 14.0 + time * 2.5) * 0.40;
-    float trebleEnergy = pow(specTreble, 0.82) * 0.52 * amp;
-    float h3 = clamp(0.08 + trebleEnergy * (0.55 + 0.45 * waveShape3) + audioOverall * 0.06, 0.03, 0.76);
+    float waveShape3 = sin(x * 10.0 - time * 2.0 + 2.4) * 0.60 + cos(x * 13.5 + time * 2.3) * 0.40;
+    float trebleEnergy = pow(specTreble, 0.82) * 0.42 * amp;
+    float h3 = clamp(0.06 + trebleEnergy * (0.55 + 0.45 * waveShape3) + audioOverall * 0.05, 0.02, 0.68);
     float hill3 = computeSoftHill(y, h3);
 
-    // Base bezel pool: anchors all hills smoothly to the bottom bezel (100% full-bleed coverage)
-    float bezelPool = pow(clamp(y, 0.0, 1.0), 3.5) * (0.24 + audioOverall * 0.30);
+    // Base bezel shelf: smooth ambient anchor across 100% of the screen width
+    float bezelPool = pow(clamp(y, 0.0, 1.0), 3.5) * (0.22 + audioOverall * 0.25);
 
-    // Shell Material You theme colors
+    // Shell Material You theme colors (Zero pure white specular)
     vec3 c1 = color1.rgb;
     vec3 c2 = color2.rgb;
     vec3 c3 = color3.rgb;
 
-    // Translucent volumetric hill synthesis (soft additive color blending)
-    vec3 layer1 = c1 * (hill1 * 0.52);
-    vec3 layer2 = c2 * (hill2 * 0.46);
-    vec3 layer3 = c3 * (hill3 * 0.40);
+    // Relative weights for color interpolation across the wave layers
+    float w1 = hill1 * 0.45;
+    float w2 = hill2 * 0.38;
+    float w3 = hill3 * 0.32;
+    float totalWeight = w1 + w2 + w3 + 0.001;
 
-    // Bottom horizon shelf connecting the hills seamlessly across the screen width
-    vec3 baseHorizon = mix(c1, c2, x) * bezelPool;
+    // Harmonic convex blend across theme colors - completely prevents white blowout
+    vec3 hillThemeColor = (c1 * w1 + c2 * w2 + c3 * w3) / totalWeight;
 
-    vec3 finalRgb = layer1 + layer2 + layer3 + baseHorizon;
+    // Smooth envelope intensity: highest at hill crests and bottom bezel
+    float peakEnvelope = max(hill1, max(hill2, hill3));
+    float overallIntensity = peakEnvelope * 0.48 + bezelPool * 0.32;
+
+    vec3 finalRgb = hillThemeColor * overallIntensity;
 
     // 24-bit PRNG micro-grain to prevent 8-bit banding
     float noise = pixelGrain(uvec2(floor(uv * resolution)));
-    finalRgb += (noise - 0.5) * 0.012;
+    finalRgb += (noise - 0.5) * 0.008;
 
-    // Velvety alpha: soft, translucent presence without any harsh lines
-    float alpha = clamp(
-        hill1 * 0.58 +
-        hill2 * 0.50 +
-        hill3 * 0.42 +
-        bezelPool * 0.42,
-        0.0, 0.76
-    );
+    // Soft, gentle opacity: translucent and non-intrusive on desktop wallpapers
+    float alpha = clamp(overallIntensity * 0.60, 0.0, 0.45);
 
     fragColor = vec4(finalRgb, alpha) * qt_Opacity;
 }
