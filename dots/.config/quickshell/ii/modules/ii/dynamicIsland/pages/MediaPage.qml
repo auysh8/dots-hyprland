@@ -206,19 +206,6 @@ Item {
         }
     }
 
-    AmbientMediaGlow {
-        anchors.fill: parent
-        anchors.margins: -4
-        firstColor: mediaContext.firstGlowColor
-        secondColor: mediaContext.secondGlowColor
-        thirdColor: mediaContext.thirdGlowColor
-        baseColor: Appearance.colors.colLayer0
-        baseOpacity: 0.45
-        grain: 0.18
-        isPlaying: root.isPlayingTrack
-        cornerRadius: 24
-    }
-
     ColumnLayout {
         id: mainLayout
         anchors.left: parent.left

@@ -1200,7 +1200,7 @@ Scope {
                         }
 
 
-                        // Full-bleed album art ambient background across the entire island
+                        // Full-bleed ambient media background across the entire island
                         Item {
                             anchors.fill: parent
                             layer.enabled: true
@@ -1212,12 +1212,36 @@ Scope {
                                 }
                             }
 
+                            readonly property string bgStyle: Config.options?.media?.islandBackgroundStyle ?? "glow"
+                            readonly property bool isMediaExpanded: islandContainer.hasMedia && islandContainer.expanded && islandContainer.expandedPageKey === "media"
+
+                            // 1. Procedural Ambient Media Glow Shader
+                            AmbientMediaGlow {
+                                id: islandFullAmbientGlow
+                                anchors.fill: parent
+                                firstColor: dynamicMediaColorContext.firstGlowColor
+                                secondColor: dynamicMediaColorContext.secondGlowColor
+                                thirdColor: dynamicMediaColorContext.thirdGlowColor
+                                baseColor: Appearance.colors.colLayer0
+                                baseOpacity: 0.85
+                                grain: 0.20
+                                isPlaying: Boolean(islandContainer.activePlayer && islandContainer.activePlayer.isPlaying)
+                                cornerRadius: islandBackground.radius
+                                opacity: (parent.isMediaExpanded && parent.bgStyle === "glow") ? 1.0 : 0.0
+                                visible: opacity > 0.0
+
+                                Behavior on opacity {
+                                    NumberAnimation { duration: 350; easing.type: Easing.OutCubic }
+                                }
+                            }
+
+                            // 2. Cover Art Image Mode
                             Image {
                                 id: islandFullBgArt
                                 anchors.fill: parent
-                                source: (islandContainer.hasMedia && islandContainer.expanded && islandContainer.expandedPageKey === "media") ? dynamicMediaColorContext.displayedArtFilePath : ""
+                                source: (parent.isMediaExpanded && parent.bgStyle === "coverArt") ? dynamicMediaColorContext.displayedArtFilePath : ""
                                 fillMode: Image.PreserveAspectCrop
-                                opacity: (source !== "" && status === Image.Ready) ? 0.35 : 0.0
+                                opacity: (source !== "" && status === Image.Ready && parent.isMediaExpanded && parent.bgStyle === "coverArt") ? 0.35 : 0.0
                                 visible: opacity > 0.0
                                 asynchronous: true
 

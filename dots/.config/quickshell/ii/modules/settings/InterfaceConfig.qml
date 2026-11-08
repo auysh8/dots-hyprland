@@ -602,6 +602,23 @@ ContentPage {
         }
 
         ContentSubsection {
+            title: Translation.tr("Island Media Background")
+            tooltip: Translation.tr("Choose the background backdrop style for the expanded media player in Dynamic Island")
+
+            ConfigSelectionArray {
+                currentValue: Config.options.media.islandBackgroundStyle ?? "glow"
+                onSelected: newValue => {
+                    Config.options.media.islandBackgroundStyle = newValue;
+                }
+                options: [
+                    { value: "glow", text: Translation.tr("Ambient Glow (Zen Shader)"), icon: "blur_on" },
+                    { value: "coverArt", text: Translation.tr("Cover Art Image"), icon: "image" },
+                    { value: "none", text: Translation.tr("Clean Dark"), icon: "dark_mode" },
+                ]
+            }
+        }
+
+        ContentSubsection {
             title: Translation.tr("Corner open")
             tooltip: Translation.tr("Allows you to open sidebars by clicking or hovering screen corners regardless of bar position")
             ConfigRow {

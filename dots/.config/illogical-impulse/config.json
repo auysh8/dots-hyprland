@@ -114,7 +114,7 @@
     "transitionDurationMs": 2350,
     "transitionEasingMode": "customBezier",
     "wallpaperAnimation": "wp_disc",
-    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/Serene Meadow Rest with Dog.png",
+    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/jack.png",
     "widgets": {
       "calendar": {
         "enable": true,
@@ -160,7 +160,7 @@
         "quote": {
           "enable": true,
           "followClock": false,
-          "text": "Work is worship."
+          "text": "Knowledge is better than mere ritual."
         },
         "showOnlyWhenLocked": false,
         "style": "cookie",
@@ -434,6 +434,7 @@
   },
   "media": {
     "filterDuplicatePlayers": true,
+    "islandBackgroundStyle": "glow",
     "preferredPlayer": "",
     "progressBarStyle": "fluid"
   },
