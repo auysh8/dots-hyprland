@@ -114,7 +114,7 @@
     "transitionDurationMs": 2350,
     "transitionEasingMode": "customBezier",
     "wallpaperAnimation": "wp_disc",
-    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/shinchan.png",
+    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/superman.png",
     "widgets": {
       "calendar": {
         "enable": true,
@@ -234,8 +234,11 @@
         "y": 37.17578125
       },
       "visualizer": {
+        "amplitude": 1.0,
+        "dynamicAlbumColors": true,
         "enable": true,
         "placementStrategy": "free",
+        "style": "ribbon",
         "x": 0,
         "y": 840
       },

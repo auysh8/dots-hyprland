@@ -1395,6 +1395,61 @@ ContentPage {
                 }
             }
             ContentSubsection {
+                visible: Config.options.background.widgets.visualizer.enable
+                title: Translation.tr("Desktop visualizer settings")
+                tooltip: Translation.tr("Customize the appearance and behavior of the audio visualizer widget")
+
+                GroupedList {
+                    ConfigSelectionArray {
+                        text: Translation.tr("Visualizer style")
+                        icon: "graphic_eq"
+                        currentValue: Config.options.background.widgets.visualizer.style ?? "ribbon"
+                        options: [
+                            {
+                                "displayName": Translation.tr("Fluid Ribbon"),
+                                "icon": "waves",
+                                "value": "ribbon"
+                            },
+                            {
+                                "displayName": Translation.tr("Classic Bars"),
+                                "icon": "equalizer",
+                                "value": "bars"
+                            }
+                        ]
+                        onSelected: newValue => {
+                            Config.options.background.widgets.visualizer.style = newValue;
+                        }
+                    }
+
+                    ConfigSlider {
+                        enabled: (Config.options.background.widgets.visualizer.style ?? "ribbon") === "ribbon"
+                        text: Translation.tr("Wave amplitude")
+                        buttonIcon: "height"
+                        from: 0.5
+                        to: 2.0
+                        stepSize: 0.1
+                        value: Config.options.background.widgets.visualizer.amplitude ?? 1.0
+                        onValueChanged: {
+                            Config.options.background.widgets.visualizer.amplitude = value;
+                        }
+                    }
+
+                    ConfigSwitch {
+                        Layout.fillWidth: true
+                        buttonIcon: "palette"
+                        text: Translation.tr("Album art reactive colors")
+                        checked: Config.options.background.widgets.visualizer.dynamicAlbumColors ?? true
+                        onCheckedChanged: {
+                            Config.options.background.widgets.visualizer.dynamicAlbumColors = checked;
+                        }
+                        StyledToolTip {
+                            text: Translation.tr("Glow with colors from the currently playing album artwork")
+                        }
+                    }
+                }
+            }
+
+            ContentSubsection {
                 title: Translation.tr("Canvas")
                 Layout.bottomMargin: 10
 
