@@ -3,8 +3,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  *
  * Soft Dynamic Audio Graph & Volumetric Underglow Shader
- * Synthesizes soaring, velvety soft frequency graph hills (zero white lines or harsh glow),
- * pure shell theme colors, reduced translucent opacity, and full-bleed bottom bezel anchoring.
+ * Synthesizes soaring, velvety soft frequency graph hills using rich system shell colors,
+ * true premultiplied alpha blending (zero white glare/blowout), and full-bleed bottom bezel anchoring.
  */
 #version 450
 
@@ -126,12 +126,13 @@ void main() {
     float hill3 = computeSoftHill(y, h3);
 
     // Base bezel shelf: smooth ambient anchor across 100% of the screen width
-    float bezelPool = pow(clamp(y, 0.0, 1.0), 3.5) * (0.22 + audioOverall * 0.25);
+    float bezelPool = pow(clamp(y, 0.0, 1.0), 3.5) * (0.20 + audioOverall * 0.25);
 
-    // Shell Material You theme colors (Zero pure white specular)
-    vec3 c1 = color1.rgb;
-    vec3 c2 = color2.rgb;
-    vec3 c3 = color3.rgb;
+    // Material 3 dark-mode primary/secondary colors have high lightness (~82%) tuned for text on dark surfaces.
+    // We calibrate their saturation to display rich, vibrant, deep shell colors instead of pale off-white:
+    vec3 c1 = pow(color1.rgb, vec3(2.0));
+    vec3 c2 = pow(color2.rgb, vec3(2.2));
+    vec3 c3 = pow(color3.rgb, vec3(2.0));
 
     // Relative weights for color interpolation across the wave layers
     float w1 = hill1 * 0.45;
@@ -139,21 +140,23 @@ void main() {
     float w3 = hill3 * 0.32;
     float totalWeight = w1 + w2 + w3 + 0.001;
 
-    // Harmonic convex blend across theme colors - completely prevents white blowout
+    // Harmonic convex blend across theme colors
     vec3 hillThemeColor = (c1 * w1 + c2 * w2 + c3 * w3) / totalWeight;
 
     // Smooth envelope intensity: highest at hill crests and bottom bezel
     float peakEnvelope = max(hill1, max(hill2, hill3));
-    float overallIntensity = peakEnvelope * 0.48 + bezelPool * 0.32;
 
-    vec3 finalRgb = hillThemeColor * overallIntensity;
+    // Alpha channel: velvety, soft translucency
+    float alpha = clamp(peakEnvelope * 0.42 + bezelPool * 0.30, 0.0, 0.48);
+
+    // CRITICAL: Qt Quick ShaderEffect uses premultiplied alpha (GL_ONE, GL_ONE_MINUS_SRC_ALPHA).
+    // Output RGB MUST be premultiplied by alpha so it performs true alpha blending over the wallpaper
+    // and never adds photons or washes out to white!
+    vec3 finalRgb = hillThemeColor * alpha;
 
     // 24-bit PRNG micro-grain to prevent 8-bit banding
     float noise = pixelGrain(uvec2(floor(uv * resolution)));
-    finalRgb += (noise - 0.5) * 0.008;
-
-    // Soft, gentle opacity: translucent and non-intrusive on desktop wallpapers
-    float alpha = clamp(overallIntensity * 0.60, 0.0, 0.45);
+    finalRgb += (noise - 0.5) * 0.006 * alpha;
 
     fragColor = vec4(finalRgb, alpha) * qt_Opacity;
 }
