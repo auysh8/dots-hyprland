@@ -76,9 +76,11 @@ Item {
             tintColor: Appearance.colors.colLayer0
             borderColor: Appearance.colors.colLayer0Border
             borderWidth: (Config.options?.appearance?.borderless ?? true) ? 1.0 : 1.4
-            chromaticSpread: 1.8
-            noiseGrain: 0.025
-            specularIntensity: 0.22
+            chromaticSpread: 1.2
+            noiseGrain: 0.022
+            specularIntensity: 0.28
+            causticIntensity: 0.06
+            meniscusDepth: 4.0
             glassOpacity: 0.90
         }
 

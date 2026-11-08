@@ -238,9 +238,11 @@ Rectangle {
             tintColor: dialogBackground.color
             borderColor: Appearance.colors.colOutlineVariant
             borderWidth: 1.2
-            chromaticSpread: 2.2
-            noiseGrain: 0.03
-            specularIntensity: 0.32
+            chromaticSpread: 1.4
+            noiseGrain: 0.028
+            specularIntensity: 0.35
+            causticIntensity: 0.10
+            meniscusDepth: 4.5
             glassOpacity: 0.95
             visible: opacity > 0
             opacity: root.show ? 1 : 0
