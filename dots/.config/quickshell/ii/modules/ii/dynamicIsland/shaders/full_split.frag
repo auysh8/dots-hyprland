@@ -74,23 +74,11 @@ void main()
             ubuf.rightSatelliteRadius
         );
 
-        // Right circular seed cap provides fluid surface tension
-        vec2 rightSeedCenter = vec2(ubuf.mainCenter.x + ubuf.mainSize.x * 0.5 - ubuf.mainRadius, ubuf.mainCenter.y);
-        float seedDistance = length(pixel - rightSeedCenter) - ubuf.mainRadius;
-
+        // Directional lock: fluid bridge strictly forms on the right side (+X)
         float rightEdgeX = ubuf.mainCenter.x + ubuf.mainSize.x * 0.5;
-        float gap = ubuf.rightSatelliteCenter.x - ubuf.rightSatelliteSize.x * 0.5 - rightEdgeX;
-        float contact = 1.0 - clamp(gap / 16.0, 0.0, 1.0);
-        float inward = pixel.x - rightSeedCenter.x;
+        float localBlend = ubuf.rightBlendRadius * clamp((pixel.x - (rightEdgeX - ubuf.mainRadius)) / max(0.001, ubuf.mainRadius), 0.0, 1.0);
 
-        float lobeDistance = smoothMinimum(seedDistance, rightSatDist, ubuf.rightBlendRadius);
-        // Confine fusion strictly to the detachment side (zero left-side swelling)
-        lobeDistance = max(lobeDistance, -inward);
-
-        float joinRadius = ubuf.rightBlendRadius * (0.35 + 0.65 * contact) * clamp(inward / max(0.001, ubuf.mainRadius), 0.0, 1.0);
-
-        float combinedRight = smoothMinimum(mainDistance, lobeDistance, joinRadius);
-        combinedRight = min(combinedRight, rightSatDist);
+        float combinedRight = smoothMinimum(mainDistance, rightSatDist, localBlend);
         surfaceDistance = min(surfaceDistance, combinedRight);
     }
 
@@ -102,27 +90,15 @@ void main()
             ubuf.leftSatelliteRadius
         );
 
-        // Left circular seed cap provides fluid surface tension
-        vec2 leftSeedCenter = vec2(ubuf.mainCenter.x - ubuf.mainSize.x * 0.5 + ubuf.mainRadius, ubuf.mainCenter.y);
-        float seedDistance = length(pixel - leftSeedCenter) - ubuf.mainRadius;
-
+        // Directional lock: fluid bridge strictly forms on the left side (-X)
         float leftEdgeX = ubuf.mainCenter.x - ubuf.mainSize.x * 0.5;
-        float gap = leftEdgeX - (ubuf.leftSatelliteCenter.x + ubuf.leftSatelliteSize.x * 0.5);
-        float contact = 1.0 - clamp(gap / 16.0, 0.0, 1.0);
-        float inward = -(pixel.x - leftSeedCenter.x);
+        float localBlend = ubuf.leftBlendRadius * clamp(((leftEdgeX + ubuf.mainRadius) - pixel.x) / max(0.001, ubuf.mainRadius), 0.0, 1.0);
 
-        float lobeDistance = smoothMinimum(seedDistance, leftSatDist, ubuf.leftBlendRadius);
-        // Confine fusion strictly to the left detachment side (zero right-side swelling)
-        lobeDistance = max(lobeDistance, -inward);
-
-        float joinRadius = ubuf.leftBlendRadius * (0.35 + 0.65 * contact) * clamp(inward / max(0.001, ubuf.mainRadius), 0.0, 1.0);
-
-        float combinedLeft = smoothMinimum(mainDistance, lobeDistance, joinRadius);
-        combinedLeft = min(combinedLeft, leftSatDist);
+        float combinedLeft = smoothMinimum(mainDistance, leftSatDist, localBlend);
         surfaceDistance = min(surfaceDistance, combinedLeft);
     }
 
-    float softness = max(0.5, ubuf.edgeSoftness);
+    float softness = max(0.6, ubuf.edgeSoftness);
     float alpha = 1.0 - smoothstep(
         -softness,
         softness,

@@ -700,9 +700,9 @@ Scope {
                         const pLeft = (islandPrivacySatellite && islandPrivacySatellite.visible) ? islandPrivacySatellite.morphProgress : 0;
                         let baseW = collapsedWidth;
                         if (pRight > 0.001 && pRight < 0.999)
-                            baseW = islandSatellite.morphValue(collapsedWidth, collapsedWidth + 26, collapsedWidth + 12, collapsedWidth + 4, collapsedWidth, pRight);
+                            baseW = islandSatellite.morphValue(collapsedWidth, collapsedWidth + 32, collapsedWidth + 16, collapsedWidth + 4, collapsedWidth, pRight);
                         else if (pLeft > 0.001 && pLeft < 0.999)
-                            baseW = islandPrivacySatellite.morphValue(collapsedWidth, collapsedWidth + 26, collapsedWidth + 12, collapsedWidth + 4, collapsedWidth, pLeft);
+                            baseW = islandPrivacySatellite.morphValue(collapsedWidth, collapsedWidth + 32, collapsedWidth + 16, collapsedWidth + 4, collapsedWidth, pLeft);
                         return baseW + recoilWidthDelta;
                     }
                     height: {
@@ -2760,8 +2760,8 @@ Scope {
                         return interpolate(split, settled, (p - 0.80) / 0.20);
                     }
 
-                    readonly property real currentBlendRadius: satelliteMorphValue(0, 50, 28, 18, 0, morphProgress)
-                    readonly property real currentMargin: satelliteMorphValue(-height, 14, 11, 8, 8, morphProgress)
+                    readonly property real currentBlendRadius: satelliteMorphValue(0, 52, 38, 18, 0, morphProgress)
+                    readonly property real currentMargin: satelliteMorphValue(-height, 30, 20, 12, 8, morphProgress)
 
                     readonly property real capsuleOpacity: (morphProgress >= 0.999) ? 1.0 : 0.0
 
@@ -3388,8 +3388,8 @@ Scope {
                         return interpolate(split, settled, (p - 0.80) / 0.20);
                     }
 
-                    readonly property real currentBlendRadius: satelliteMorphValue(0, 50, 28, 18, 0, morphProgress)
-                    readonly property real currentMargin: satelliteMorphValue(-height, 14, 11, 8, 8, morphProgress)
+                    readonly property real currentBlendRadius: satelliteMorphValue(0, 52, 38, 18, 0, morphProgress)
+                    readonly property real currentMargin: satelliteMorphValue(-height, 30, 20, 12, 8, morphProgress)
 
                     readonly property real capsuleOpacity: (morphProgress >= 0.999) ? 1.0 : 0.0
 
