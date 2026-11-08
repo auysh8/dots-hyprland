@@ -175,5 +175,17 @@ Scope {
         onPressed: {
             GlobalStates.superReleaseMightTrigger = false;
         }
+        onReleased: {
+            GlobalStates.superReleaseMightTrigger = false;
+        }
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "movewindow" || event.name === "movewindowv2") {
+                GlobalStates.superReleaseMightTrigger = false;
+            }
+        }
     }
 }

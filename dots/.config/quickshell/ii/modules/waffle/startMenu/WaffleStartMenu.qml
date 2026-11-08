@@ -131,6 +131,9 @@ Scope {
         onPressed: {
             GlobalStates.superReleaseMightTrigger = false;
         }
+        onReleased: {
+            GlobalStates.superReleaseMightTrigger = false;
+        }
     }
 
     GlobalShortcut {
