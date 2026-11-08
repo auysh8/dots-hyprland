@@ -27,17 +27,21 @@ AbstractBackgroundWidget {
         id: mediaArtContext
     }
 
+    readonly property color appleCyan: "#00F5D4"
+    readonly property color appleMagenta: "#F72585"
+    readonly property color appleViolet: "#7209B7"
+
     readonly property color waveColor1: (root.dynamicAlbumColors && root.isPlaying)
         ? mediaArtContext.firstGlowColor
-        : Appearance.colors.colPrimary
+        : appleCyan
 
     readonly property color waveColor2: (root.dynamicAlbumColors && root.isPlaying)
         ? mediaArtContext.secondGlowColor
-        : Appearance.colors.colSecondary
+        : appleMagenta
 
     readonly property color waveColor3: (root.dynamicAlbumColors && root.isPlaying)
         ? mediaArtContext.thirdGlowColor
-        : Appearance.colors.colTertiary
+        : appleViolet
 
     // Continuous time animation for fluid wave motion
     property real time: 0.0
@@ -192,7 +196,7 @@ AbstractBackgroundWidget {
         property real audioOverall: root.audioOverall
         property real amplitude: root.amplitudeMultiplier
         property real glowSpread: 0.03
-        property real baseLineY: 0.88
+        property real baseLineY: 1.0
 
         fragmentShader: Qt.resolvedUrl("../../shaders/audio_ribbon.frag.qsb")
     }

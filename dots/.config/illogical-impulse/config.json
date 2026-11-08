@@ -114,7 +114,7 @@
     "transitionDurationMs": 2350,
     "transitionEasingMode": "customBezier",
     "wallpaperAnimation": "wp_disc",
-    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/superman.png",
+    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/cat.png",
     "widgets": {
       "calendar": {
         "enable": true,
@@ -190,7 +190,7 @@
         "showControls": true,
         "showLyrics": false,
         "showTitles": true,
-        "sizeMode": "1x3",
+        "sizeMode": "2x3",
         "x": 1500,
         "y": 348
       },
@@ -234,7 +234,7 @@
         "y": 37.17578125
       },
       "visualizer": {
-        "amplitude": 1.0,
+        "amplitude": 2,
         "dynamicAlbumColors": true,
         "enable": true,
         "placementStrategy": "free",
