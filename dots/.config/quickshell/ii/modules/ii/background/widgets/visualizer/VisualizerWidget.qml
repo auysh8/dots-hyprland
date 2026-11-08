@@ -163,7 +163,7 @@ AbstractBackgroundWidget {
     }
 
     implicitWidth: screenWidth
-    implicitHeight: root.visualizerStyle === "ribbon" ? 260 : (maxBarHeight + 20)
+    implicitHeight: root.visualizerStyle === "ribbon" ? 320 : (maxBarHeight + 20)
 
     x: 0
     y: screenHeight - implicitHeight
