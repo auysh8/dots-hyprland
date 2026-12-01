@@ -99,7 +99,7 @@ Singleton {
             solarLon: root.solarLongitude,
             solarKnown: root.solarKnown
         });
-        Quickshell.execDetached(["bash", "-c", 'mkdir -p "$(dirname "$0")" && printf "%s" "$1" > "$0"', root.cachePath, payload]);
+        Quickshell.execDetached(["bash", "-c", 'mkdir -p "$(dirname "$0")" && tmp="$0.tmp.$$" && printf "%s" "$1" > "$tmp" && mv "$tmp" "$0"', root.cachePath, payload]);
     }
 
     // Read straight across rather than through apply(), so a stored pair that
@@ -129,6 +129,8 @@ Singleton {
         id: cache
         path: root.cachePath
         printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
         onLoaded: root.adopt(cache.text())
     }
 
@@ -249,9 +251,9 @@ Singleton {
         onTriggered: root.refresh()
     }
 
-    // Periodic refresh every 1 hour (3600000 ms) to keep location and weather accurate
+    // Periodic refresh every 30 minutes (1800000 ms) to keep location and weather accurate
     Timer {
-        interval: 3600000
+        interval: 1800000
         repeat: true
         running: root.lookupEnabled
         onTriggered: {

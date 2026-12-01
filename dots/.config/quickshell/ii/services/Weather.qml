@@ -21,26 +21,30 @@ Singleton {
     readonly property real configLat: Config.options.bar.weather.latitude || 0
     readonly property real configLon: Config.options.bar.weather.longitude || 0
 
-    // A typed city or pinned coordinates is what this follows when the lookup is switched off.
-    readonly property bool usePinned: !root.gps && (root.pinnedCity.length > 0 || root.configLat !== 0 || root.configLon !== 0)
+    // With the lookup switched off the weather follows only what was saved by
+    // hand. It never falls back to the machine's own position.
+    readonly property bool usePinned: !root.gps
 
     property real pinnedLat: root.configLat
     property real pinnedLon: root.configLon
     property string pinnedName: Config.options.bar.weather.city || ""
     property string pinnedCountry: ""
-    property bool pinnedValid: (!root.gps && (root.pinnedLat !== 0 || root.pinnedLon !== 0))
+    readonly property bool pinnedValid: !root.gps
+        && Number.isFinite(root.pinnedLat)
+        && Number.isFinite(root.pinnedLon)
+        && root.pinnedLat !== 0 && root.pinnedLon !== 0
+        && root.pinnedLat >= -90 && root.pinnedLat <= 90
+        && root.pinnedLon >= -180 && root.pinnedLon <= 180
 
     onConfigLatChanged: {
         if (root.configLat !== 0) {
             root.pinnedLat = root.configLat;
-            root.pinnedValid = true;
             root.getData();
         }
     }
     onConfigLonChanged: {
         if (root.configLon !== 0) {
             root.pinnedLon = root.configLon;
-            root.pinnedValid = true;
             root.getData();
         }
     }
@@ -62,9 +66,9 @@ Singleton {
     }
 
     readonly property bool locationValid: root.usePinned ? root.pinnedValid : Location.known
-    readonly property real latitude: root.usePinned ? (root.pinnedLat !== 0 ? root.pinnedLat : (root.configLat !== 0 ? root.configLat : Location.latitude)) : Location.latitude
-    readonly property real longitude: root.usePinned ? (root.pinnedLon !== 0 ? root.pinnedLon : (root.configLon !== 0 ? root.configLon : Location.longitude)) : Location.longitude
-    readonly property string cityName: root.usePinned ? (root.pinnedCity.length > 0 ? root.pinnedCity : (root.pinnedName.length > 0 ? root.pinnedName : Location.city)) : Location.city
+    readonly property real latitude: root.usePinned ? root.pinnedLat : Location.latitude
+    readonly property real longitude: root.usePinned ? root.pinnedLon : Location.longitude
+    readonly property string cityName: root.usePinned ? (root.pinnedCity.length > 0 ? root.pinnedCity : root.pinnedName) : Location.city
     readonly property string countryCode: root.usePinned ? root.pinnedCountry : Location.countryCode
 
     // The reply that produced what is on screen, kept so that a change of unit
@@ -162,7 +166,6 @@ Singleton {
         root.pinnedLon = Number(lon);
         root.pinnedName = cityName || `${Number(lat).toFixed(4)}, ${Number(lon).toFixed(4)}`;
         root.pinnedCountry = "";
-        root.pinnedValid = true;
         Config.options.bar.weather.enableGPS = false;
         Config.options.bar.weather.latitude = Number(lat);
         Config.options.bar.weather.longitude = Number(lon);
@@ -174,7 +177,6 @@ Singleton {
         Config.options.bar.weather.enableGPS = true;
         Config.options.bar.weather.latitude = 0;
         Config.options.bar.weather.longitude = 0;
-        root.pinnedValid = false;
         root.pinnedLat = 0;
         root.pinnedLon = 0;
         root.pinnedName = "";
@@ -722,7 +724,7 @@ Singleton {
         if (root.locationValid) {
             weatherFetcher.fetch();
             aqiFetcher.fetch();
-        } else {
+        } else if (Location.lookupEnabled) {
             Location.refresh();
         }
     }
@@ -737,6 +739,8 @@ Singleton {
         running: false
         property string pending: ""
         function fetch(name) {
+            if (!name || name.trim().length === 0)
+                return;
             // Assigning `running` on a process already running does nothing, so
             // a query issued while one is in flight would be swallowed.
             geocoder.pending = name;
@@ -758,7 +762,8 @@ Singleton {
                     const found = JSON.parse(text)?.results?.[0];
                     if (!found) {
                         if (root.configLat === 0 && root.configLon === 0) {
-                            root.pinnedValid = false;
+                            root.pinnedLat = 0;
+                            root.pinnedLon = 0;
                         }
                         return;
                     }
@@ -770,7 +775,6 @@ Singleton {
                     }
                     root.pinnedName = found.name ?? asked;
                     root.pinnedCountry = found.country_code ?? "";
-                    root.pinnedValid = true;
                 } catch (e) {
                     console.log("[Weather] city lookup failed: " + e);
                 }
@@ -785,13 +789,14 @@ Singleton {
         id: pinnedDebounce
         interval: 700
         repeat: false
-        onTriggered: if (root.usePinned && root.configLat === 0 && root.configLon === 0)
+        onTriggered: if (root.usePinned && root.pinnedCity.length > 0 && root.configLat === 0 && root.configLon === 0)
             geocoder.fetch(root.pinnedCity)
     }
     onPinnedCityChanged: {
         root.pinnedName = root.pinnedCity;
         if (root.configLat === 0 && root.configLon === 0) {
-            root.pinnedValid = false;
+            root.pinnedLat = 0;
+            root.pinnedLon = 0;
             if (root.usePinned)
                 pinnedDebounce.restart();
             else
@@ -800,7 +805,7 @@ Singleton {
             root.getData();
         }
     }
-    onUsePinnedChanged: if (root.usePinned && !root.pinnedValid && root.configLat === 0 && root.configLon === 0)
+    onUsePinnedChanged: if (root.usePinned && !root.pinnedValid && root.pinnedCity.length > 0 && root.configLat === 0 && root.configLon === 0)
         pinnedDebounce.restart()
 
     Process {

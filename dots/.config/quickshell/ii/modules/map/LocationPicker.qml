@@ -12,43 +12,21 @@ import qs.modules.map
 ColumnLayout {
     id: root
 
-    function getSavedLatitude() {
-        if (!Config.options.bar.weather.enableGPS && Config.options.bar.weather.latitude && Config.options.bar.weather.latitude !== 0) {
-            return Number(Config.options.bar.weather.latitude);
-        }
-        if (!Config.options.bar.weather.enableGPS && Weather.pinnedLat !== 0) {
-            return Number(Weather.pinnedLat);
-        }
-        if (Weather.hasManualLocation && Weather.latitude !== 0) {
-            return Number(Weather.latitude);
-        }
-        if (Location.known && Location.latitude !== 0) {
-            return Number(Location.latitude);
-        }
-        return Number(Weather.latitude || 28.6139);
-    }
+    readonly property bool gpsMode: Config.options.bar.weather.enableGPS
+    readonly property real savedManualLatitude: Number(Config.options.bar.weather.latitude)
+    readonly property real savedManualLongitude: Number(Config.options.bar.weather.longitude)
+    readonly property bool hasSavedManualLocation: isFinite(savedManualLatitude)
+        && isFinite(savedManualLongitude)
+        && savedManualLatitude >= -90 && savedManualLatitude <= 90
+        && savedManualLongitude >= -180 && savedManualLongitude <= 180
+        && !(savedManualLatitude === 0 && savedManualLongitude === 0)
 
-    function getSavedLongitude() {
-        if (!Config.options.bar.weather.enableGPS && Config.options.bar.weather.longitude && Config.options.bar.weather.longitude !== 0) {
-            return Number(Config.options.bar.weather.longitude);
-        }
-        if (!Config.options.bar.weather.enableGPS && Weather.pinnedLon !== 0) {
-            return Number(Weather.pinnedLon);
-        }
-        if (Weather.hasManualLocation && Weather.longitude !== 0) {
-            return Number(Weather.longitude);
-        }
-        if (Location.known && Location.longitude !== 0) {
-            return Number(Location.longitude);
-        }
-        return Number(Weather.longitude || 77.2090);
-    }
-
-    property real candidateLatitude: getSavedLatitude()
-    property real candidateLongitude: getSavedLongitude()
+    property bool candidateChosen: false
+    property real candidateLatitude: 28.6139
+    property real candidateLongitude: 77.2090
     property real cameraLatitude: candidateLatitude
     property real cameraLongitude: candidateLongitude
-    property string candidateCity: Config.options.bar.weather.city || Weather.cityName || ""
+    property string candidateCity: ""
     readonly property var mapStyles: [
         { id: "liberty", name: "Liberty (Standard)", url: "https://tiles.openfreemap.org/styles/liberty" },
         { id: "positron", name: "Positron (Light)", url: "https://tiles.openfreemap.org/styles/positron" },
@@ -65,14 +43,31 @@ ColumnLayout {
     property real mapBearing: initialBearing
     property real mapTilt: initialTilt
     property string coordinateError: ""
-    property bool geocoding: false
+    property bool citySearching: false
+    property bool reverseGeocoding: false
+    readonly property bool geocoding: citySearching || reverseGeocoding
+    property int citySearchToken: 0
+    property int reverseGeocodeToken: 0
+    property bool locationSyncPending: false
+    property real resolvedCityLatitude: 0
+    property real resolvedCityLongitude: 0
+    property bool hasResolvedCity: false
 
 
     function coordinateText(lat, lon) {
         return Number(lat).toFixed(6) + ", " + Number(lon).toFixed(6);
     }
 
+    function markCityResolved(lat, lon) {
+        root.resolvedCityLatitude = lat;
+        root.resolvedCityLongitude = lon;
+        root.hasResolvedCity = true;
+    }
+
     function setCandidate(lat, lon, resolveCity) {
+        if (root.gpsMode)
+            return;
+        root.candidateChosen = true;
         root.candidateLatitude = lat;
         root.candidateLongitude = lon;
         coordinateField.text = root.coordinateText(lat, lon);
@@ -80,6 +75,10 @@ ColumnLayout {
 
         if (resolveCity) {
             reverseGeocode(lat, lon);
+        } else {
+            root.reverseGeocodeToken++;
+            root.reverseGeocoding = false;
+            reverseGeocodeDebounce.stop();
         }
     }
 
@@ -101,14 +100,23 @@ ColumnLayout {
     }
 
     function reverseGeocode(lat, lon) {
-        root.geocoding = true;
+        if (root.gpsMode)
+            return;
+        root.reverseGeocodeToken++;
+        root.reverseGeocoding = true;
+        reverseGeocodeDebounce.restart();
+    }
+
+    function fetchReverseGeocode(lat, lon) {
+        const token = root.reverseGeocodeToken;
         const xhr = new XMLHttpRequest();
         const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&addressdetails=1`;
         xhr.open("GET", url);
         xhr.setRequestHeader("User-Agent", "QuickShellWeather/1.0");
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== XMLHttpRequest.DONE) return;
-            root.geocoding = false;
+            if (token !== root.reverseGeocodeToken) return;
+            root.reverseGeocoding = false;
             if (xhr.status >= 200 && xhr.status < 300) {
                 try {
                     const data = JSON.parse(xhr.responseText);
@@ -116,6 +124,7 @@ ColumnLayout {
                     if (foundName.length > 0) {
                         root.candidateCity = foundName;
                         cityField.text = foundName;
+                        root.markCityResolved(lat, lon);
                     }
                 } catch (e) {
                     console.log("[LocationPicker] reverse geocode parse error: " + e);
@@ -125,50 +134,65 @@ ColumnLayout {
         xhr.send();
     }
 
-    function searchCityFallback(query) {
+    function searchCityFallback(query, token) {
         const xhr = new XMLHttpRequest();
         const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query.trim())}&count=1`;
         xhr.open("GET", url);
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== XMLHttpRequest.DONE) return;
-            root.geocoding = false;
+            if (token !== root.citySearchToken) return;
+            root.citySearching = false;
             if (xhr.status >= 200 && xhr.status < 300) {
                 try {
                     const data = JSON.parse(xhr.responseText);
                     const result = (data && data.results && data.results.length > 0) ? data.results[0] : null;
                     if (result && !isNaN(result.latitude) && !isNaN(result.longitude)) {
-                        root.setCandidate(result.latitude, result.longitude, false);
-                        root.cameraLatitude = result.latitude;
-                        root.cameraLongitude = result.longitude;
+                        const lat = Number(result.latitude);
+                        const lon = Number(result.longitude);
+                        root.setCandidate(lat, lon, false);
+                        root.cameraLatitude = lat;
+                        root.cameraLongitude = lon;
                         root.candidateCity = result.name;
                         cityField.text = result.name;
-                        embeddedMap.recenter(result.latitude, result.longitude, root.focusedZoom);
+                        root.markCityResolved(lat, lon);
+                        embeddedMap.recenter(lat, lon, root.focusedZoom);
                     } else {
                         root.coordinateError = Translation.tr("Location not found");
                     }
                 } catch (e) {
                     console.log("[LocationPicker] fallback search error: " + e);
+                    root.coordinateError = Translation.tr("Search failed");
                 }
+            } else {
+                root.coordinateError = Translation.tr("Search failed");
             }
         };
         xhr.send();
     }
 
     function searchCity(query) {
-        if (!query || query.trim().length === 0) return;
-        root.geocoding = true;
+        searchDebounce.stop();
+        if (root.gpsMode)
+            return;
+        if (!query || query.trim().length === 0) {
+            root.citySearching = false;
+            return;
+        }
+        const token = ++root.citySearchToken;
+        root.citySearching = true;
         const xhr = new XMLHttpRequest();
         const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query.trim())}&format=json&limit=1&addressdetails=1`;
         xhr.open("GET", url);
         xhr.setRequestHeader("User-Agent", "QuickShellWeather/1.0");
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== XMLHttpRequest.DONE) return;
+            if (token !== root.citySearchToken) return;
             if (xhr.status >= 200 && xhr.status < 300) {
                 try {
                     const data = JSON.parse(xhr.responseText);
                     const result = (data && data.length > 0) ? data[0] : null;
                     if (result && !isNaN(result.lat) && !isNaN(result.lon)) {
-                        root.geocoding = false;
+                        root.citySearching = false;
                         const lat = Number(result.lat);
                         const lon = Number(result.lon);
                         const foundName = root.formatAddress(result) || result.name || query.trim();
@@ -177,21 +201,24 @@ ColumnLayout {
                         root.cameraLongitude = lon;
                         root.candidateCity = foundName;
                         cityField.text = foundName;
+                        root.markCityResolved(lat, lon);
                         embeddedMap.recenter(lat, lon, root.focusedZoom);
                     } else {
-                        root.searchCityFallback(query);
+                        root.searchCityFallback(query, token);
                     }
                 } catch (e) {
-                    root.searchCityFallback(query);
+                    root.searchCityFallback(query, token);
                 }
             } else {
-                root.searchCityFallback(query);
+                root.searchCityFallback(query, token);
             }
         };
         xhr.send();
     }
 
     function commitCoordinate() {
+        if (root.gpsMode)
+            return;
         const values = coordinateField.text.trim().split(/[\s,]+/);
         if (values.length !== 2 || values[0] === "" || values[1] === "") {
             root.coordinateError = Translation.tr("Enter latitude and longitude");
@@ -207,6 +234,13 @@ ColumnLayout {
             root.coordinateError = Translation.tr("Longitude must be between -180 and 180");
             return;
         }
+        const changed = Math.abs(lat - root.candidateLatitude) > 1e-9
+            || Math.abs(lon - root.candidateLongitude) > 1e-9;
+        if (changed) {
+            root.candidateCity = root.coordinateText(lat, lon);
+            cityField.text = root.candidateCity;
+            root.markCityResolved(lat, lon);
+        }
         root.setCandidate(lat, lon, true);
         root.cameraLatitude = lat;
         root.cameraLongitude = lon;
@@ -214,11 +248,19 @@ ColumnLayout {
     }
 
     function returnToSavedLocation() {
-        const lat = root.getSavedLatitude();
-        const lon = root.getSavedLongitude();
+        if (root.gpsMode) {
+            root.applyLocationToCandidate();
+            return;
+        }
+        if (!root.hasSavedManualLocation)
+            return;
+        const lat = root.savedManualLatitude;
+        const lon = root.savedManualLongitude;
+        const savedCity = Config.options.bar.weather.city || root.coordinateText(lat, lon);
         root.setCandidate(lat, lon, false);
-        root.candidateCity = Config.options.bar.weather.city || Weather.cityName || "";
-        cityField.text = root.candidateCity;
+        root.candidateCity = savedCity;
+        cityField.text = savedCity;
+        root.markCityResolved(lat, lon);
         root.cameraLatitude = lat;
         root.cameraLongitude = lon;
         root.mapZoom = root.focusedZoom;
@@ -228,14 +270,20 @@ ColumnLayout {
     }
 
     function saveCoordinate() {
+        if (root.gpsMode)
+            return;
         root.commitCoordinate();
-        if (root.coordinateError !== "")
+        if (root.coordinateError !== "" || !root.candidateChosen)
             return;
 
-        Config.options.bar.weather.enableGPS = false;
         Config.options.bar.weather.latitude = Number(root.candidateLatitude);
         Config.options.bar.weather.longitude = Number(root.candidateLongitude);
-        const cityName = root.candidateCity.length > 0 ? root.candidateCity : root.coordinateText(root.candidateLatitude, root.candidateLongitude);
+        const cityMatches = root.hasResolvedCity
+            && Math.abs(root.resolvedCityLatitude - root.candidateLatitude) < 1e-6
+            && Math.abs(root.resolvedCityLongitude - root.candidateLongitude) < 1e-6;
+        const cityName = cityMatches && root.candidateCity.length > 0
+            ? root.candidateCity
+            : root.coordinateText(root.candidateLatitude, root.candidateLongitude);
         Config.options.bar.weather.city = cityName;
 
         if (typeof Weather.setManualLocation === "function") {
@@ -243,58 +291,102 @@ ColumnLayout {
         }
     }
 
-    function useAutomaticLocation() {
-        Config.options.bar.weather.enableGPS = true;
-        Config.options.bar.weather.latitude = 0;
-        Config.options.bar.weather.longitude = 0;
-        if (typeof Weather.clearManualLocation === "function") {
-            Weather.clearManualLocation();
-        }
-        if (typeof Location.refresh === "function") {
-            Location.refresh();
-        }
-        root.returnToSavedLocation();
-    }
-
     function cycleStyle() {
         root.currentStyleIndex = (root.currentStyleIndex + 1) % root.mapStyles.length;
     }
 
-    property bool manualRefreshTriggered: false
+    Timer {
+        id: reverseGeocodeDebounce
+        interval: 450
+        repeat: false
+        onTriggered: root.fetchReverseGeocode(root.candidateLatitude, root.candidateLongitude)
+    }
+
+    function applyLocationToCandidate() {
+        if (!root.gpsMode || !Location.known)
+            return;
+        root.reverseGeocodeToken++;
+        root.reverseGeocoding = false;
+        reverseGeocodeDebounce.stop();
+        const cityName = Location.city.length > 0
+            ? Location.city
+            : root.coordinateText(Location.latitude, Location.longitude);
+        root.candidateChosen = true;
+        root.candidateLatitude = Location.latitude;
+        root.candidateLongitude = Location.longitude;
+        root.candidateCity = cityName;
+        coordinateField.text = root.coordinateText(Location.latitude, Location.longitude);
+        cityField.text = cityName;
+        root.markCityResolved(Location.latitude, Location.longitude);
+        root.cameraLatitude = Location.latitude;
+        root.cameraLongitude = Location.longitude;
+        embeddedMap.recenter(Location.latitude, Location.longitude, root.mapZoom);
+    }
+
+    function applyMode() {
+        root.citySearchToken++;
+        root.citySearching = false;
+        root.reverseGeocodeToken++;
+        root.reverseGeocoding = false;
+        searchDebounce.stop();
+        reverseGeocodeDebounce.stop();
+        root.coordinateError = "";
+        if (pickerModal.show)
+            pickerModal.show = false;
+
+        if (root.gpsMode) {
+            root.candidateChosen = Location.known;
+            if (Location.known)
+                root.applyLocationToCandidate();
+            else {
+                root.candidateCity = "";
+                cityField.text = "";
+                coordinateField.text = "";
+            }
+            return;
+        }
+
+        if (root.hasSavedManualLocation) {
+            root.returnToSavedLocation();
+            return;
+        }
+
+        root.candidateChosen = false;
+        root.candidateLatitude = 28.6139;
+        root.candidateLongitude = 77.2090;
+        root.candidateCity = "";
+        cityField.text = "";
+        coordinateField.text = "";
+        root.cameraLatitude = root.candidateLatitude;
+        root.cameraLongitude = root.candidateLongitude;
+        root.mapZoom = root.initialZoom;
+        root.mapBearing = root.initialBearing;
+        root.mapTilt = root.initialTilt;
+        embeddedMap.recenter(root.candidateLatitude, root.candidateLongitude, root.initialZoom);
+    }
+
+    function scheduleLocationSync() {
+        if (!root.gpsMode || root.locationSyncPending)
+            return;
+        root.locationSyncPending = true;
+        Qt.callLater(function () {
+            root.locationSyncPending = false;
+            if (root.gpsMode && Location.known)
+                root.applyLocationToCandidate();
+        });
+    }
 
     Connections {
         target: Location
-        function onLoadingChanged() {
-            if (!Location.loading && Location.known) {
-                if (Config.options.bar.weather.enableGPS || root.manualRefreshTriggered) {
-                    root.manualRefreshTriggered = false;
-                    root.candidateLatitude = Location.latitude;
-                    root.candidateLongitude = Location.longitude;
-                    root.candidateCity = Location.city;
-                    coordinateField.text = root.coordinateText(Location.latitude, Location.longitude);
-                    cityField.text = Location.city;
-                    root.cameraLatitude = Location.latitude;
-                    root.cameraLongitude = Location.longitude;
-                    embeddedMap.recenter(Location.latitude, Location.longitude, root.focusedZoom);
-                }
-            }
-        }
-        function onLatitudeChanged() {
-            if (Config.options.bar.weather.enableGPS || root.manualRefreshTriggered) {
-                root.returnToSavedLocation();
-            }
-        }
-        function onLongitudeChanged() {
-            if (Config.options.bar.weather.enableGPS || root.manualRefreshTriggered) {
-                root.returnToSavedLocation();
-            }
-        }
-        function onCityChanged() {
-            if (Config.options.bar.weather.enableGPS || root.manualRefreshTriggered) {
-                root.candidateCity = Location.city;
-                cityField.text = Location.city;
-            }
-        }
+        function onKnownChanged() { root.scheduleLocationSync(); }
+        function onLatitudeChanged() { root.scheduleLocationSync(); }
+        function onLongitudeChanged() { root.scheduleLocationSync(); }
+        function onCityChanged() { root.scheduleLocationSync(); }
+    }
+
+    Connections {
+        target: Config.options.bar.weather
+        function onEnableGPSChanged() { root.applyMode(); }
     }
 
     spacing: 12
@@ -309,6 +401,7 @@ ColumnLayout {
             Layout.fillWidth: true
             placeholderText: Translation.tr("Search city name...")
             text: root.candidateCity
+            enabled: !root.gpsMode
             onAccepted: root.searchCity(text)
 
             Timer {
@@ -319,7 +412,9 @@ ColumnLayout {
             }
             onTextChanged: {
                 root.coordinateError = "";
-                if (cityField.activeFocus) {
+                if (cityField.activeFocus && cityField.text !== root.candidateCity) {
+                    root.citySearchToken++;
+                    root.citySearching = false;
                     searchDebounce.restart();
                 }
             }
@@ -330,6 +425,7 @@ ColumnLayout {
             Layout.preferredWidth: 210
             placeholderText: Translation.tr("Latitude, Longitude")
             text: root.coordinateText(root.candidateLatitude, root.candidateLongitude)
+            enabled: !root.gpsMode
             onAccepted: root.commitCoordinate()
             onEditingFinished: root.commitCoordinate()
         }
@@ -376,8 +472,8 @@ ColumnLayout {
                 centerLongitude: root.cameraLongitude
                 markerLatitude: root.candidateLatitude
                 markerLongitude: root.candidateLongitude
-                markerVisible: true
-                markerDraggable: true
+                markerVisible: root.candidateChosen
+                markerDraggable: !root.gpsMode
                 zoomLevel: root.mapZoom
                 bearing: root.mapBearing
                 tilt: root.mapTilt
@@ -466,6 +562,7 @@ ColumnLayout {
                     buttonRadius: 16
                     colBackground: "transparent"
                     colBackgroundHover: ColorUtils.applyAlpha(Appearance.colors.colOnLayer1, 0.12)
+                    enabled: !root.gpsMode
                     onClicked: root.returnToSavedLocation()
 
                     MaterialSymbol {
@@ -483,6 +580,7 @@ ColumnLayout {
                     buttonRadius: 16
                     colBackground: "transparent"
                     colBackgroundHover: ColorUtils.applyAlpha(Appearance.colors.colOnLayer1, 0.12)
+                    enabled: !root.gpsMode
                     onClicked: {
                         root.cameraLatitude = root.candidateLatitude;
                         root.cameraLongitude = root.candidateLongitude;
@@ -528,6 +626,8 @@ ColumnLayout {
             colBackground: Appearance.colors.colPrimary
             iconColor: Appearance.colors.colOnPrimary
             textColor: Appearance.colors.colOnPrimary
+            visible: !root.gpsMode
+            enabled: root.candidateChosen
             onClicked: root.saveCoordinate()
         }
 
@@ -537,23 +637,13 @@ ColumnLayout {
             colBackground: Appearance.colors.colLayer2
             iconColor: Appearance.colors.colOnSecondaryContainer
             textColor: Appearance.colors.colOnSecondaryContainer
+            visible: root.gpsMode
             enabled: !(typeof Location !== "undefined" && Location.loading)
             onClicked: {
-                root.manualRefreshTriggered = true;
                 if (typeof Location.refresh === "function") {
                     Location.refresh();
                 }
             }
-        }
-
-        RippleButtonWithIcon {
-            mainText: Translation.tr("Use GPS Location")
-            materialIcon: "my_location"
-            colBackground: Appearance.colors.colLayer2
-            iconColor: Appearance.colors.colOnSecondaryContainer
-            textColor: Appearance.colors.colOnSecondaryContainer
-            enabled: !Config.options.bar.weather.enableGPS
-            onClicked: root.useAutomaticLocation()
         }
     }
 
@@ -592,7 +682,7 @@ ColumnLayout {
     }
 
     Component.onCompleted: {
-        root.returnToSavedLocation();
+        root.applyMode();
     }
 
     Component.onDestruction: {
