@@ -1,1 +1,0 @@
-WIDGET_RULES.md
