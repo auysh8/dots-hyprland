@@ -72,7 +72,7 @@ AbstractBackgroundWidget {
             }
         }
 
-        StyledDropShadow { 
+        StyledRectangularShadow { 
             target: contentRect 
             visible: sizeMode !== "4x1"
         }

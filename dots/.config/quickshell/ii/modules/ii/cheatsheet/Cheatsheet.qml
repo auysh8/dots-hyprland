@@ -1,3 +1,4 @@
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -198,6 +199,7 @@ Scope { // Scope
         description: "Toggles cheatsheet on press"
 
         onPressed: {
+            GlobalStates.superReleaseMightTrigger = false;
             cheatsheetLoader.active = !cheatsheetLoader.active;
         }
     }
@@ -207,6 +209,7 @@ Scope { // Scope
         description: "Opens cheatsheet on press"
 
         onPressed: {
+            GlobalStates.superReleaseMightTrigger = false;
             cheatsheetLoader.active = true;
         }
     }

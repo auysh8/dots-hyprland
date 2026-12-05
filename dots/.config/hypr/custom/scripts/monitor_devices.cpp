@@ -31,11 +31,12 @@ static std::string g_ac_state = "Unknown";
 static std::string g_last_song = "";
 static std::set<std::string> g_connected_bt_devices;
 static int g_last_bt_count = 0;
+static uint32_t g_last_nm_state = 0;
 
 // -----------------------------------------------------------------------------
 // Power / AC Status (Sysfs + UPower)
 // -----------------------------------------------------------------------------
-static void check_power_status() {
+static void check_power_status(bool is_initial = false) {
     std::string ac_path = "";
     std::string base = "/sys/class/power_supply";
     std::error_code ec;
@@ -55,6 +56,10 @@ static void check_power_status() {
         if (f.is_open()) {
             std::string status;
             f >> status;
+            if (is_initial) {
+                g_ac_state = status;
+                return;
+            }
             if (status != g_ac_state) {
                 if (status == "1") {
                     log_popup("good", "POWER", "Plugged In", "battery", "charging");
@@ -68,7 +73,7 @@ static void check_power_status() {
 }
 
 static int upower_handler(sd_bus_message *m, void *userdata, sd_bus_error *ret_error) {
-    check_power_status();
+    check_power_status(false);
     return 0;
 }
 
@@ -194,18 +199,72 @@ static int bt_handler(sd_bus_message *m, void *userdata, sd_bus_error *ret_error
     return 0;
 }
 
+static int bt_interfaces_removed_handler(sd_bus_message *m, void *userdata, sd_bus_error *ret_error) {
+    const char *obj_path = nullptr;
+    if (sd_bus_message_read(m, "o", &obj_path) < 0 || !obj_path) return 0;
+
+    int r = sd_bus_message_enter_container(m, 'a', "s");
+    if (r < 0) return 0;
+
+    bool device_removed = false;
+    const char *iface = nullptr;
+    while (sd_bus_message_read(m, "s", &iface) > 0) {
+        if (iface && std::string(iface) == "org.bluez.Device1") {
+            device_removed = true;
+        }
+    }
+    sd_bus_message_exit_container(m);
+
+    if (device_removed && g_connected_bt_devices.count(obj_path)) {
+        g_connected_bt_devices.erase(obj_path);
+        if (static_cast<int>(g_connected_bt_devices.size()) < g_last_bt_count) {
+            log_popup("bad", "BLUETOOTH", "Disconnected", "bluetooth", "disconnected");
+        }
+        g_last_bt_count = static_cast<int>(g_connected_bt_devices.size());
+    }
+    return 0;
+}
+
 // -----------------------------------------------------------------------------
 // NetworkManager
 // -----------------------------------------------------------------------------
 static int nm_handler(sd_bus_message *m, void *userdata, sd_bus_error *ret_error) {
     uint32_t state_val = 0;
     if (sd_bus_message_read(m, "u", &state_val) >= 0) {
+        if (state_val == g_last_nm_state) return 0;
+
         // NM_STATE_CONNECTED_GLOBAL = 70
         if (state_val == 70) {
-            log_popup("good", "WIFI", "Connected", "wifi", "connected");
+            sd_bus *bus = sd_bus_message_get_bus(m);
+            char *conn_type = nullptr;
+            sd_bus_error err = SD_BUS_ERROR_NULL;
+            std::string title = "NETWORK";
+            std::string cat = "network";
+
+            if (sd_bus_get_property_string(bus, "org.freedesktop.NetworkManager",
+                                           "/org/freedesktop/NetworkManager",
+                                           "org.freedesktop.NetworkManager",
+                                           "PrimaryConnectionType", &err, &conn_type) >= 0 && conn_type) {
+                std::string ct = conn_type;
+                if (ct == "802-11-wireless") {
+                    title = "WIFI";
+                    cat = "wifi";
+                } else if (ct == "802-3-ethernet") {
+                    title = "ETHERNET";
+                    cat = "network";
+                } else if (ct.find("vpn") != std::string::npos || ct.find("wireguard") != std::string::npos) {
+                    title = "VPN";
+                    cat = "vpn";
+                }
+                free(conn_type);
+            }
+            sd_bus_error_free(&err);
+
+            log_popup("good", title, "Connected", cat, "connected");
         } else if (state_val == 20 || state_val == 10) { // Disconnected / Asleep
-            log_popup("bad", "WIFI", "Disconnected", "wifi", "disconnected");
+            log_popup("bad", "NETWORK", "Disconnected", "network", "disconnected");
         }
+        g_last_nm_state = state_val;
     }
     return 0;
 }
@@ -247,11 +306,21 @@ static int mpris_handler(sd_bus_message *m, void *userdata, sd_bus_error *ret_er
 
     std::string title = "";
     std::string artist = "";
+    std::string playback_status = "";
 
     while ((r = sd_bus_message_enter_container(m, 'e', "sv")) > 0) {
         const char *key = nullptr;
         sd_bus_message_read(m, "s", &key);
-        if (key && std::string(key) == "Metadata") {
+        if (key && std::string(key) == "PlaybackStatus") {
+            const char *st = nullptr;
+            if (sd_bus_message_enter_container(m, 'v', "s") >= 0) {
+                sd_bus_message_read(m, "s", &st);
+                if (st) playback_status = st;
+                sd_bus_message_exit_container(m);
+            } else {
+                sd_bus_message_skip(m, "v");
+            }
+        } else if (key && std::string(key) == "Metadata") {
             if (sd_bus_message_enter_container(m, 'v', "a{sv}") >= 0) {
                 while (sd_bus_message_enter_container(m, 'e', "sv") > 0) {
                     const char *meta_key = nullptr;
@@ -294,15 +363,15 @@ static int mpris_handler(sd_bus_message *m, void *userdata, sd_bus_error *ret_er
     }
     sd_bus_message_exit_container(m);
 
-    if (!title.empty()) {
+    if (playback_status == "Paused" || playback_status == "Stopped") {
+        g_last_song = "";
+    } else if (!title.empty()) {
         std::string song_str = title + (artist.empty() ? "" : " - " + artist);
         if (song_str.length() > 40) {
             song_str = song_str.substr(0, 40) + "...";
         }
         if (song_str != g_last_song) {
-            if (!g_last_song.empty()) {
-                log_popup("neutral", "Now Playing", song_str, "media", "playing");
-            }
+            log_popup("neutral", "Now Playing", song_str, "media", "playing");
             g_last_song = song_str;
         }
     }
@@ -323,8 +392,8 @@ int main() {
         return 1;
     }
 
-    // 1. Initial State
-    check_power_status();
+    // 1. Initial State (quiet baseline)
+    check_power_status(true);
     check_disk_space();
 
     // 2. Open System Bus (UPower, BlueZ, NetworkManager)
@@ -332,6 +401,17 @@ int main() {
         sd_bus_attach_event(sys_bus, event, 0);
 
         init_bluetooth_state(sys_bus);
+
+        // Fetch initial NetworkManager state quietly
+        uint32_t initial_nm = 0;
+        sd_bus_error nm_err = SD_BUS_ERROR_NULL;
+        if (sd_bus_get_property_trivial(sys_bus, "org.freedesktop.NetworkManager",
+                                        "/org/freedesktop/NetworkManager",
+                                        "org.freedesktop.NetworkManager",
+                                        "State", &nm_err, 'u', &initial_nm) >= 0) {
+            g_last_nm_state = initial_nm;
+        }
+        sd_bus_error_free(&nm_err);
 
         // Match UPower
         sd_bus_add_match(sys_bus, nullptr,
@@ -346,6 +426,13 @@ int main() {
                          "interface='org.freedesktop.DBus.Properties',"
                          "member='PropertiesChanged',arg0='org.bluez.Device1'",
                          bt_handler, nullptr);
+
+        // Match BlueZ InterfacesRemoved
+        sd_bus_add_match(sys_bus, nullptr,
+                         "type='signal',sender='org.bluez',"
+                         "interface='org.freedesktop.DBus.ObjectManager',"
+                         "member='InterfacesRemoved'",
+                         bt_interfaces_removed_handler, nullptr);
 
         // Match NetworkManager StateChanged
         sd_bus_add_match(sys_bus, nullptr,

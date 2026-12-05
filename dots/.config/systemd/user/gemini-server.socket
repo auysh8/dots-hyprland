@@ -1,0 +1,10 @@
+[Unit]
+Description=Local Gemini Server Socket for Quickshell & Chrome AutoFill
+PartOf=hyprland-session.target
+
+[Socket]
+ListenStream=127.0.0.1:8765
+Service=gemini-server.service
+
+[Install]
+WantedBy=sockets.target hyprland-session.target default.target

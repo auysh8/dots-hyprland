@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
 import "modules/common" as Common
+import qs.modules.common
 import qs.modules.common.widgets
 
 Scope {
@@ -35,7 +36,7 @@ Scope {
     Process {
         id: watcher
         command: ["sh", "-c", "touch /tmp/qs_popup.log && stdbuf -oL tail -n 0 -f /tmp/qs_popup.log"]
-        running: true
+        running: Config.ready && !Config.options.bar.vertical
         stdout: SplitParser {
             onRead: (data) => {
                 var parts = data.trim().split("|");

@@ -18,6 +18,9 @@ AbstractBackgroundWidget {
 
     readonly property string clockStyle: GlobalStates.screenLocked ? Config.options.background.widgets.clock.styleLocked : Config.options.background.widgets.clock.style
     readonly property bool forceCenter: (GlobalStates.screenLocked && Config.options.lock.centerClock)
+    // Live wallpapers have no centered frame, but the locked clock should still
+    // sit at the top rather than over the middle of the video.
+    property bool lockAtTop: false
     readonly property bool shouldShow: (!Config.options.background.widgets.clock.showOnlyWhenLocked || GlobalStates.screenLocked)
     function getFrameColorFromName(name) {
         switch (name) {
@@ -113,7 +116,7 @@ AbstractBackgroundWidget {
 
     readonly property real lockTargetY: {
         if (!forceCenter) return targetY;
-        if (frameActive) {
+        if (frameActive || lockAtTop) {
             const h = (root.height > 0 ? root.height : contentColumn.implicitHeight);
             const frameTop = (root.screenHeight - frameHeight) / 2;
             return Math.max(30, (frameTop - h) / 2);

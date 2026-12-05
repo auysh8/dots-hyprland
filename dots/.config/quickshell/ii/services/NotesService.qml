@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
+import qs
 import qs.modules.common
 import qs.modules.common.functions
 import Quickshell
@@ -20,7 +21,8 @@ Singleton {
     property string filePath: FileUtils.trimFileProtocol(`${Directories.state}/user/notes_collection.json`)
 
     function toggle() {
-        open = !open
+        GlobalStates.superReleaseMightTrigger = false;
+        open = !open;
     }
 
     // Generate a simple unique ID

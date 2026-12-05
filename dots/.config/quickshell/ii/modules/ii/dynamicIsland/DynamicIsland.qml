@@ -2173,6 +2173,7 @@ Scope {
                                     if (pressed) modeTimer.restart();
                                 }
                                 highlightColor: isMuted ? Appearance.colors.colError : Appearance.colors.colPrimary
+                                handleColor: isMuted ? Appearance.colors.colError : Appearance.colors.colPrimary
 
                                 Connections {
                                     target: Audio

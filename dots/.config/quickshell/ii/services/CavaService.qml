@@ -48,9 +48,10 @@ Singleton {
     // Any visualizer consumer visible
     readonly property bool anyConsumerActive: dynamicIslandActive || mediaControlsActive || backgroundWidgetEnabled || waveBarActive
 
-    // Master execution condition: Run if config is ready and an MPRIS player is playing
+    // Master execution condition: Run if config is ready, an MPRIS player is playing, and at least one consumer is active
     readonly property bool shouldRun: Config.ready
         && MprisController.isPlaying
+        && anyConsumerActive
 
     property list<real> points: []
 

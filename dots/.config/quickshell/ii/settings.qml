@@ -37,7 +37,8 @@ ApplicationWindow {
             subpages: [
                 { name: Translation.tr("Desktop bar"), icon: "toast", iconRotation: 180, component: "modules/settings/BarConfig.qml" },
                 { name: Translation.tr("Wallpapers"), icon: "texture", component: "modules/settings/BackgroundConfig.qml" },
-                { name: Translation.tr("Visual theme"), icon: "bottom_app_bar", component: "modules/settings/InterfaceConfig.qml" }
+                { name: Translation.tr("Visual theme"), icon: "bottom_app_bar", component: "modules/settings/InterfaceConfig.qml" },
+                { name: Translation.tr("Animations"), icon: "animation", component: "modules/settings/AnimationConfig.qml" }
             ]
         },
         {
@@ -99,7 +100,7 @@ ApplicationWindow {
         }
 
         Item {
-            visible: Config.options?.windows.showTitlebar
+            visible: (Config.options && Config.options.windows) ? Config.options.windows.showTitlebar : true
             Layout.fillWidth: true
             Layout.fillHeight: false
             implicitHeight: 38
@@ -387,7 +388,7 @@ ApplicationWindow {
 
                         onStatusChanged: {
                             if (status === Loader.Error) {
-                                console.error("[Settings PageLoader Error]:", source, sourceComponent?.errorString());
+                                console.error("[Settings PageLoader Error]:", source, sourceComponent ? sourceComponent.errorString() : "");
                             } else if (status === Loader.Ready) {
                                 console.log("[Settings PageLoader Ready]:", source);
                             }

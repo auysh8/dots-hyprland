@@ -94,6 +94,15 @@ hl.window_rule({ match = { fullscreen = 1 }, idle_inhibit = "fullscreen" })
 
 -- ######## Workspace rules ########
 hl.workspace_rule({ workspace = "special:special", gaps_out = 30 })
+hl.workspace_rule({ workspace = "special:dropdown", gaps_out = 0, gaps_in = 0 })
+
+-- Quake Dropdown Scratchpad Terminal
+hl.window_rule({ match = { class = "^(.*dropterm.*)$" }, float = true })
+hl.window_rule({ match = { class = "^(.*dropterm.*)$" }, workspace = "special:dropdown" })
+hl.window_rule({ match = { class = "^(.*dropterm.*)$" }, size = { "(monitor_w*0.90)", "(monitor_h*0.48)" } })
+hl.window_rule({ match = { class = "^(.*dropterm.*)$" }, move = { "(monitor_w*0.05)", "0" } })
+hl.window_rule({ match = { class = "^(.*dropterm.*)$" }, border_size = 2 })
+hl.window_rule({ match = { class = "^(.*dropterm.*)$" }, rounding = 14 })
 
 -- ######## Layer rules ########
 hl.layer_rule({ match = { namespace = ".*" }, xray = true})

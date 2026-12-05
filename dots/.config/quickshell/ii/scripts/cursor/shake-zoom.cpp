@@ -29,7 +29,9 @@ static constexpr size_t MIN_REVERSALS = 4;      // reversals within WINDOW to tr
 static constexpr double SUPERVISE = 1.0;        // seconds between parent-liveness checks
 static constexpr double TAKEOVER = 3.0;         // seconds to wait for an older watcher
 static constexpr double DEAD_AFTER = 5.0;       // seconds before compositor counts as gone
-static constexpr useconds_t POLL_US = 16666;    // ~60 Hz (16.66ms)
+static constexpr useconds_t POLL_US_MOVING = 16666;     // ~60 Hz (16.66ms)
+static constexpr useconds_t POLL_US_RESTING = 50000;    // 20 Hz (50.0ms)
+static constexpr double MOTION_SETTLE_SEC = 0.3;        // Settle duration to maintain 60 Hz during reversals
 
 static std::string g_mode = "grow";             // "off", "grow", "zoom"
 static double g_zoom_factor = 2.0;
@@ -343,9 +345,11 @@ int main(int argc, char* argv[]) {
     double active_until = 0.0;
     double answered = get_time_sec();
     double supervised = 0.0;
+    double last_motion_time = 0.0;
+    useconds_t poll_us = POLL_US_RESTING;
 
     while (true) {
-        usleep(POLL_US);
+        usleep(poll_us);
         double now = get_time_sec();
 
         // Check if parent process (Quickshell / caller) is still alive
@@ -377,6 +381,11 @@ int main(int argc, char* argv[]) {
         prev_x = curr_x;
         prev_y = curr_y;
 
+        bool moved = (dx != 0 || dy != 0);
+        if (moved) {
+            last_motion_time = now;
+        }
+
         if (det.feed(now, curr_x, curr_y, dx, dy)) {
             if (!g_active) {
                 activate();
@@ -389,6 +398,12 @@ int main(int argc, char* argv[]) {
             deactivate();
             g_active = false;
             det.reset();
+        }
+
+        if (g_active || (now - last_motion_time < MOTION_SETTLE_SEC)) {
+            poll_us = POLL_US_MOVING;
+        } else {
+            poll_us = POLL_US_RESTING;
         }
     }
 

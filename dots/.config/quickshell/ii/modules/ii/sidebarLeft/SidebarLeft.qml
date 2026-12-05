@@ -260,6 +260,7 @@ Scope { // Scope
         description: "Toggles left sidebar on press"
 
         onPressed: {
+            GlobalStates.superReleaseMightTrigger = false;
             GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
         }
     }
@@ -269,6 +270,7 @@ Scope { // Scope
         description: "Opens left sidebar on press"
 
         onPressed: {
+            GlobalStates.superReleaseMightTrigger = false;
             GlobalStates.sidebarLeftOpen = true;
         }
     }

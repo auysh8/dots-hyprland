@@ -218,12 +218,27 @@ Singleton {
         update();
     }
 
+    // Startup reaper: Terminate any leftover orphaned nmcli monitor processes from previous runs
+    Process {
+        id: orphanReaper
+        command: ["sh", "-c", "pkill -P 1 -f '^/usr/bin/nmcli monitor|^nmcli monitor' 2>/dev/null || true"]
+        Component.onCompleted: running = true
+    }
+
     Process {
         id: subscriber
         running: true
-        command: ["nmcli", "monitor"]
+        // Kernel PR_SET_PDEATHSIG ensures nmcli terminates immediately if Quickshell dies/crashes
+        command: ["python3", "-c", "import ctypes, os; ctypes.CDLL(None).prctl(1, 15); os.execvp('nmcli', ['nmcli', 'monitor'])"]
         stdout: SplitParser {
             onRead: root.update()
+        }
+    }
+
+    Component.onDestruction: {
+        if (subscriber.running) {
+            subscriber.signal(15);
+            subscriber.running = false;
         }
     }
 

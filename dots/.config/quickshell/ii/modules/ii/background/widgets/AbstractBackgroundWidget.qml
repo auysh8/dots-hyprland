@@ -75,6 +75,13 @@ AbstractWidget {
     }
     function refreshPlacementIfNeeded() {
         if (!Config.ready) return;
+        // Auto-placement reads a still frame, which is meaningless for a live
+        // wallpaper and would move the widget away from where the user put it.
+        // Keep the current place instead; the next static wallpaper refreshes it.
+        if (root.wallpaperIsVideo) {
+            leastBusyRegionProc.running = false;
+            return;
+        }
         if (root.placementStrategy === "free" && !root.needsColText) return;
         leastBusyRegionProc.wallpaperPath = root.wallpaperPath;
         leastBusyRegionProc.running = false;
@@ -102,6 +109,9 @@ AbstractWidget {
         stdout: StdioCollector {
             id: leastBusyRegionOutputCollector
             onStreamFinished: {
+                // A live wallpaper must not reposition widgets, even if a
+                // process started for the previous still image finishes late.
+                if (root.wallpaperIsVideo) return;
                 const output = leastBusyRegionOutputCollector.text;
                 // console.log("[Background] Least busy region output:", output)
                 if (output.length === 0) return;

@@ -67,6 +67,8 @@ Singleton {
         return (kb / (1024 * 1024)).toFixed(1) + " GB";
     }
 
+    property int _diskPollTick: 0
+
     function updateDiskUsage() {
         diskUsageProc.running = false;
         diskUsageProc.running = true;
@@ -172,7 +174,10 @@ Singleton {
                 temperature = Number(tempText) / 1000
             }
 
-            root.updateDiskUsage()
+            if (root._diskPollTick === 0) {
+                root.updateDiskUsage()
+            }
+            root._diskPollTick = (root._diskPollTick + 1) % 10
             root.updateHistories()
             interval = Config.options?.resources?.updateInterval ?? 3000
         }

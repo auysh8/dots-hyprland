@@ -30,7 +30,7 @@ Singleton {
 
     Timer {
         interval: 1000
-        running: true
+        running: privacyFileView.exists
         repeat: true
         onTriggered: {
             root._updateTrigger++;
@@ -41,7 +41,12 @@ Singleton {
     FileView {
         id: privacyFileView
         path: "/tmp/quickshell_privacy.json"
+        property bool exists: false
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
         onLoaded: {
+            exists = true;
             const txt = privacyFileView.text();
             if (!txt || txt.length === 0) {
                 root.mockCam = false;
@@ -67,6 +72,7 @@ Singleton {
             }
         }
         onLoadFailed: {
+            exists = false;
             root.mockCam = false;
             root.mockMic = false;
         }

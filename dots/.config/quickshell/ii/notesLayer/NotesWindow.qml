@@ -1,3 +1,4 @@
+import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -20,20 +21,27 @@ Scope {
     }
 
     function toggleWindow() {
+        GlobalStates.superReleaseMightTrigger = false;
         NotesService.toggle();
     }
 
     IpcHandler {
         target: "notes"
         function toggle() { root.toggleWindow(); }
-        function open() { NotesService.open = true; }
+        function open() {
+            GlobalStates.superReleaseMightTrigger = false;
+            NotesService.open = true;
+        }
         function close() { root.closeWindow(); }
     }
 
     GlobalShortcut {
         name: "notesToggle"
         description: "Toggle Notes layer"
-        onPressed: root.toggleWindow()
+        onPressed: {
+            GlobalStates.superReleaseMightTrigger = false;
+            root.toggleWindow();
+        }
     }
 
     Variants {

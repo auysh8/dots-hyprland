@@ -53,7 +53,7 @@ case "${SKIP_HYPRLAND}" in
       echo 'hyprland.conf has been renamed to hyprland.conf.old. This is to allow the new lua config to load.'
     fi
     for i in hyprlock.conf ; do
-      install_file__auto_backup "dots/.config/hypr/$i.new" "${XDG_CONFIG_HOME}/hypr/$i"
+      install_file__auto_backup "dots/.config/hypr/$i" "${XDG_CONFIG_HOME}/hypr/$i"
     done
     for i in hyprland.lua ; do
       case "${SKIP_HYPRLAND_ENTRY}" in
@@ -65,7 +65,7 @@ case "${SKIP_HYPRLAND}" in
       if [[ "${INSTALL_VIA_NIX}" == true ]]; then
         install_file__auto_backup "dots-extra/via-nix/$i" "${XDG_CONFIG_HOME}/hypr/$i"
       else
-        install_file__auto_backup "dots/.config/hypr/$i.new" "${XDG_CONFIG_HOME}/hypr/$i"
+        install_file__auto_backup "dots/.config/hypr/$i" "${XDG_CONFIG_HOME}/hypr/$i"
       fi
     done
     if [ "$OS_GROUP_ID" = "fedora" ];then
@@ -81,7 +81,9 @@ install_file "dots/.local/share/icons/illogical-impulse.svg" "${XDG_DATA_HOME}"/
 # Install dots/.local/bin
 if [ -d "dots/.local/bin" ]; then
   install_dir "dots/.local/bin" "${XDG_BIN_HOME:-$HOME/.local/bin}"
-  chmod +x "${XDG_BIN_HOME:-$HOME/.local/bin}"/* 2>/dev/null || true
+  for bin_file in dots/.local/bin/*; do
+    [ -f "$bin_file" ] && chmod +x "${XDG_BIN_HOME:-$HOME/.local/bin}/$(basename "$bin_file")" 2>/dev/null || true
+  done
 fi
 
 # Setup Gemini Server venv & systemd user service
@@ -103,7 +105,7 @@ function setup_gemini_server_venv() {
 
   if command -v systemctl >/dev/null 2>&1; then
     try systemctl --user daemon-reload 2>/dev/null || true
-    try systemctl --user enable gemini-server.service 2>/dev/null || true
+    try systemctl --user enable --now gemini-server.socket 2>/dev/null || true
   fi
 }
 setup_gemini_server_venv

@@ -65,7 +65,7 @@ AbstractBackgroundWidget {
             }
         }
 
-        StyledDropShadow { target: contentRect }
+        StyledRectangularShadow { target: contentRect }
 
         Rectangle {
             id: contentRect

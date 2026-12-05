@@ -1,11 +1,32 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions as CF
 
 ContentPage {
+    id: root
     forceWidth: true
+
+    property string currentAnimProfile: Config.options.appearance.animationProfile
+
+    FileView {
+        id: activeAnimationFile
+        path: CF.FileUtils.trimFileProtocol(`${Directories.config}/hypr/hyprland/animations/active`)
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            const txt = activeAnimationFile.text();
+            const fileVal = txt ? txt.trim() : "";
+            if (fileVal && fileVal.length > 0 && fileVal !== root.currentAnimProfile) {
+                root.currentAnimProfile = fileVal;
+                Config.options.appearance.animationProfile = fileVal;
+            }
+        }
+    }
 
     ContentSection {
         icon: "keyboard"
@@ -99,6 +120,34 @@ ContentPage {
             }
         }
     }
+
+    ContentSection {
+        icon: "animation"
+        title: Translation.tr("Window animations")
+
+        ContentSubsection {
+            title: Translation.tr("Animation profile")
+            tooltip: Translation.tr("Select the motion profile and bezier curve set used across Hyprland")
+
+            ConfigSelectionArray {
+                currentValue: root.currentAnimProfile
+                onSelected: newValue => {
+                    root.currentAnimProfile = newValue;
+                    Config.options.appearance.animationProfile = newValue;
+                    Quickshell.execDetached(["bash", "-c", `printf '%s\\n' '${newValue}' > ~/.config/hypr/hyprland/animations/active && hyprctl reload`]);
+                }
+                options: [
+                    { displayName: Translation.tr("Expressive"), icon: "auto_awesome", value: "expressive" },
+                    { displayName: Translation.tr("Snappy"), icon: "bolt", value: "snappy" },
+                    { displayName: Translation.tr("Smooth"), icon: "waves", value: "smooth" },
+                    { displayName: Translation.tr("Bouncy"), icon: "sports_volleyball", value: "bouncy" },
+                    { displayName: Translation.tr("Minimal"), icon: "minimize", value: "minimal" },
+                    { displayName: Translation.tr("Classic"), icon: "history", value: "classic" }
+                ]
+            }
+        }
+    }
+
     ContentSection {
         icon: "call_to_action"
         title: Translation.tr("Dock")

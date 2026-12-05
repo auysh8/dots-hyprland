@@ -986,10 +986,17 @@ Singleton {
         id: modelFetcherTimer
         interval: 3000
         repeat: true
-        running: true
-        triggeredOnStart: true
+        running: false
+        triggeredOnStart: false
+        property int retries: 0
         onTriggered: {
-            fetchWebModels();
+            retries++;
+            if (retries > 5) {
+                running = false;
+                retries = 0;
+            } else {
+                fetchWebModels();
+            }
         }
     }
 
@@ -999,12 +1006,11 @@ Singleton {
         xhr.onreadystatechange = function() {
             if (xhr.readyState === XMLHttpRequest.DONE) {
                 if (xhr.status === 200) {
+                    modelFetcherTimer.running = false;
+                    modelFetcherTimer.retries = 0;
                     try {
                         var fetched = JSON.parse(xhr.responseText);
                         if (fetched && fetched.length > 0) {
-                            if (fetched.length >= 3) {
-                                modelFetcherTimer.interval = 30000;
-                            }
                             for (var i = 0; i < fetched.length; i++) {
                                 var model = fetched[i];
                                 var modelKey = "gemini-web-" + model.id;
@@ -1027,6 +1033,11 @@ Singleton {
                         }
                     } catch (e) {
                         console.log("[Ai] Error parsing models: ", e);
+                    }
+                } else if (xhr.status === 0 || xhr.status >= 500) {
+                    // Retry briefly if server is still spinning up via socket activation
+                    if (modelFetcherTimer.retries < 5) {
+                        modelFetcherTimer.running = true;
                     }
                 }
             }

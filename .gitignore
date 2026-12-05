@@ -28,3 +28,10 @@ api.js
 
 # runtime animation preset state
 dots/.config/hypr/hyprland/animations/active
+
+# compiled native helpers (built by sdata/subcmd-install/2.setups.sh)
+dots/.config/quickshell/ii/scripts/cursor/shake-zoom
+dots/.config/quickshell/ii/scripts/colors/material-color-helper
+dots/.config/quickshell/ii/modules/ii/sysmon/get_processes
+dots/.config/hypr/custom/scripts/monitor_devices
+dots/.config/quickshell/ii/scripts/gpu/get_gpuinfo

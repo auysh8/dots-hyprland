@@ -26,7 +26,8 @@ Item {
             subpages: [
                 { name: Translation.tr("Desktop bar"), icon: "toast", iconRotation: 180, component: "BarConfig.qml" },
                 { name: Translation.tr("Wallpapers"), icon: "texture", component: "BackgroundConfig.qml" },
-                { name: Translation.tr("Visual theme"), icon: "bottom_app_bar", component: "InterfaceConfig.qml" }
+                { name: Translation.tr("Visual theme"), icon: "bottom_app_bar", component: "InterfaceConfig.qml" },
+                { name: Translation.tr("Animations"), icon: "animation", component: "AnimationConfig.qml" }
             ]
         },
         {
@@ -78,7 +79,7 @@ Item {
         }
 
         Item {
-            visible: Config.options?.windows.showTitlebar
+            visible: (Config.options && Config.options.windows) ? Config.options.windows.showTitlebar : true
             Layout.fillWidth: true
             Layout.fillHeight: false
             implicitHeight: 38
@@ -86,8 +87,8 @@ Item {
             StyledText {
                 id: titleText
                 anchors {
-                    left: Config.options?.windows.centerTitle ? undefined : parent.left
-                    horizontalCenter: Config.options?.windows.centerTitle ? parent.horizontalCenter : undefined
+                    left: (Config.options && Config.options.windows && Config.options.windows.centerTitle) ? undefined : parent.left
+                    horizontalCenter: (Config.options && Config.options.windows && Config.options.windows.centerTitle) ? parent.horizontalCenter : undefined
                     verticalCenter: parent.verticalCenter
                 }
                 color: Appearance.colors.colOnLayer0
@@ -372,7 +373,7 @@ Item {
 
                         onStatusChanged: {
                             if (status === Loader.Error) {
-                                console.error("[Settings PageLoader Error]:", source, sourceComponent?.errorString());
+                                console.error("[Settings PageLoader Error]:", source, sourceComponent ? sourceComponent.errorString() : "");
                             } else if (status === Loader.Ready) {
                                 console.log("[Settings PageLoader Ready]:", source);
                             }

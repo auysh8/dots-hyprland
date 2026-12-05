@@ -21,6 +21,10 @@ Item {
     property var suggestionList: []
     property bool showModelSelector: false
 
+    Component.onCompleted: {
+        Ai.fetchWebModels();
+    }
+
     onFocusChanged: focus => {
         if (focus) {
             root.inputField.forceActiveFocus();

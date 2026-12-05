@@ -94,7 +94,10 @@ Variants {
 
         // Centered wallpaper
         property bool unlockArmed: false
-        property bool centeredWallpaperEnabled: (Config.options.background.centeredWallpaper ?? false) && (!(Config.options.background.centeredWallpaperOnlyWhenLocked ?? false) || GlobalStates.screenLocked || bgRoot.unlockArmed || bgRoot.unlockGlideActive || bgRoot.unlockMagicActive)
+        // A live wallpaper is drawn by mpvpaper in a separate surface, so it
+        // cannot be clipped into the centered-wallpaper shape. Fall back to the
+        // plain (transparent) background on both the desktop and the lock screen.
+        property bool centeredWallpaperEnabled: (Config.options.background.centeredWallpaper ?? false) && !bgRoot.wallpaperIsVideo && (!(Config.options.background.centeredWallpaperOnlyWhenLocked ?? false) || GlobalStates.screenLocked || bgRoot.unlockArmed || bgRoot.unlockGlideActive || bgRoot.unlockMagicActive)
         property int centeredWallpaperShape: root.getShapeFromName(Config.options.background.centeredWallpaperShape ?? "Cookie7Sided")
         property int centeredWallpaperSize: Config.options.background.centeredWallpaperSize ?? 400
         property color centeredWallpaperColor: root.getColorFromName(Config.options.background.centeredWallpaperColor ?? "primaryContainer")
@@ -213,6 +216,10 @@ Variants {
         property string previousWallpaperSource: Config.options.background.wallpaperPath
         property real transitionProgress: 1.0
         property var shaderList: ["circlePit", "circleSelect", "magic", "Doom", "Peel", "transition", "pixelate", "stripes", "crt", "dissolve", "glitch", "ripple", "shatter", "wp_iris_bloom", "wp_portal", "wp_disc", "wp_wipe", "wp_pixelate", "wp_stripes", "wp_fade"]
+        // Shaders that preserve the source alpha, so fading to a transparent
+        // target reveals the mpvpaper video underneath instead of black.
+        readonly property var videoRevealShaders: ["wp_disc", "wp_fade", "wp_wipe", "wp_portal", "wp_iris_bloom", "wp_pixelate", "wp_stripes"]
+        property bool videoRevealActive: false
         property string currentShader: "magic"
         property string wallpaperAnimation: Config.options.background.wallpaperAnimation ?? "random"
         property real transitionCenterX: 0.5
@@ -252,8 +259,71 @@ Variants {
             detectFocalPointProc.running = true
         }
 
+        function pickTransitionOrigin() {
+            // Clavis-style transition origin:
+            // If right-clicked on desktop, expand outwards from that click point.
+            // Otherwise, pick a random position anywhere across the wallpaper!
+            if (GlobalStates.desktopMenuOpen && GlobalStates.desktopMenuScreen === bgRoot.screen) {
+                bgRoot.transitionCenterX = Math.max(0.05, Math.min(0.95, GlobalStates.desktopMenuX / Math.max(1, bgRoot.width)));
+                bgRoot.transitionCenterY = Math.max(0.05, Math.min(0.95, GlobalStates.desktopMenuY / Math.max(1, bgRoot.height)));
+            } else {
+                bgRoot.transitionCenterX = Math.random();
+                bgRoot.transitionCenterY = Math.random();
+            }
+            bgRoot.transitionDirection = Math.floor(Math.random() * 4.0);
+        }
+
+        function startVideoReveal() {
+            if (bgRoot.wallpaperAnimation === "") return;
+            const from = Wallpapers.videoRevealFrom;
+            if (!from || from.length === 0) return;
+            bgRoot.previousWallpaperSource = from;
+            previousWallpaper.source = from;
+            bgRoot.currentWallpaperSource = from;
+            bgRoot.videoRevealActive = true;
+            // Only alpha-preserving shaders can reveal the layer below.
+            const safeShaders = bgRoot.videoRevealShaders;
+            const chosen = bgRoot.wallpaperAnimation === "random"
+                ? safeShaders[Math.floor(Math.random() * safeShaders.length)]
+                : bgRoot.wallpaperAnimation;
+            bgRoot.currentShader = safeShaders.includes(chosen) ? chosen : "wp_fade";
+            bgRoot.pickTransitionOrigin();
+            transitionAnim.stop();
+            bgRoot.transitionProgress = 0.0;
+            if (previousWallpaper.status === Image.Ready) {
+                transitionAnim.restart();
+            } else {
+                transitionSafetyTimer.restart();
+            }
+        }
+
         onWallpaperPathChanged: {
             bgRoot.updateFocalPoint()
+            // The live-wallpaper reveal is driven by the config path change
+            // that switchwall.sh writes after mpvpaper starts rendering, so
+            // later thumbnailPath writes must not restart it.
+            if (bgRoot.videoRevealActive) {
+                if (bgRoot.wallpaperIsVideo) return;
+                // A static wallpaper was chosen mid-reveal; cancel the reveal
+                // and run the normal static transition instead.
+                transitionAnim.stop();
+                bgRoot.videoRevealActive = false;
+                Wallpapers.videoRevealFrom = "";
+            }
+            if (bgRoot.wallpaperIsVideo) {
+                if (Wallpapers.videoRevealFrom.length > 0 && bgRoot.wallpaperAnimation !== "") {
+                    bgRoot.startVideoReveal();
+                    return;
+                }
+                Wallpapers.videoRevealFrom = "";
+                // Video applied without a captured still (e.g. from the CLI):
+                // there is nothing to blend from, just show it.
+                previousWallpaper.source = "";
+                bgRoot.previousWallpaperSource = "";
+                bgRoot.currentWallpaperSource = wallpaperPath;
+                bgRoot.transitionProgress = 1.0;
+                return;
+            }
             if (wallpaperSafetyTriggered) {
                 previousWallpaper.source = ""
                 // wallpaper.source is driven by _originalPath binding — safety path handled by _originalPath returning ""
@@ -266,7 +336,16 @@ Variants {
                 return
             }
 
-            previousWallpaper.source = bgRoot.currentWallpaperSource
+            // When leaving a live wallpaper there is no Quickshell image to
+            // blend from, so use the extracted video frame instead of failing
+            // to load the .mp4 as an image.
+            let fromSource = bgRoot.currentWallpaperSource;
+            if (Wallpapers.isVideoPath(fromSource)) {
+                const videoThumb = Config.options?.background?.thumbnailPath ?? "";
+                if (videoThumb.length > 0) fromSource = videoThumb;
+            }
+            previousWallpaper.source = fromSource
+            bgRoot.previousWallpaperSource = fromSource
             // wallpaper.source auto-updates via _originalPath → bgRoot.wallpaperPath binding
             bgRoot.currentWallpaperSource = wallpaperPath
             if (bgRoot.wallpaperAnimation === "random") {
@@ -275,17 +354,7 @@ Variants {
                 bgRoot.currentShader = bgRoot.wallpaperAnimation
             }
 
-            // Clavis-style transition origin:
-            // If right-clicked on desktop, expand outwards from that click point.
-            // Otherwise, pick a random position anywhere across the wallpaper!
-            if (GlobalStates.desktopMenuOpen && GlobalStates.desktopMenuScreen === bgRoot.screen) {
-                bgRoot.transitionCenterX = Math.max(0.05, Math.min(0.95, GlobalStates.desktopMenuX / Math.max(1, bgRoot.width)));
-                bgRoot.transitionCenterY = Math.max(0.05, Math.min(0.95, GlobalStates.desktopMenuY / Math.max(1, bgRoot.height)));
-            } else {
-                bgRoot.transitionCenterX = Math.random();
-                bgRoot.transitionCenterY = Math.random();
-            }
-            bgRoot.transitionDirection = Math.floor(Math.random() * 4.0);
+            bgRoot.pickTransitionOrigin();
 
             bgRoot.transitionProgress = 0.0
             if (wallpaper.status === Image.Ready) {
@@ -364,6 +433,11 @@ Variants {
                 previousWallpaper.source = ""
                 bgRoot.previousWallpaperSource = ""
                 bgRoot.transitionProgress = 1.0
+                // Remember the video path so a later switch back to a static
+                // wallpaper can transition from the extracted frame.
+                if (bgRoot.wallpaperIsVideo) bgRoot.currentWallpaperSource = bgRoot.wallpaperPath
+                bgRoot.videoRevealActive = false
+                Wallpapers.videoRevealFrom = ""
             }
         }
 
@@ -422,16 +496,19 @@ Variants {
             function onScreenLockedChanged() {
                 const onlyWhenLocked = Config.options.background.centeredWallpaperOnlyWhenLocked ?? false
                 const sameWall = (Config.options.background.lockWall === "" || Config.options.background.lockWall === bgRoot.wallpaperPath)
+                // The centered shape and its unlock reveal do not apply while a
+                // live wallpaper is on screen.
+                const canCenter = !bgRoot.wallpaperIsVideo
 
                 if (GlobalStates.screenLocked) {
                     // Arm unlock transition for when the device unlocks
-                    bgRoot.unlockArmed = onlyWhenLocked && sameWall
+                    bgRoot.unlockArmed = onlyWhenLocked && sameWall && canCenter
                     unlockGlideTimer.stop()
                     unlockMagicAnim.stop()
                     bgRoot.unlockGlideActive = false
                     bgRoot.unlockMagicActive = false
                     bgRoot.unlockMagicProgress = 0.0
-                } else if (onlyWhenLocked && sameWall) {
+                } else if (onlyWhenLocked && sameWall && canCenter) {
                     if (bgRoot.centeredWallpaperFaceTracking && bgRoot.hasSubject) {
                         // Phase 1: Start glide back home from center
                         bgRoot.unlockMagicActive = false
@@ -469,7 +546,10 @@ Variants {
                 mipmap: true
                 asynchronous: false
                 layer.enabled: true
-                visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled && previousWallpaper.source != "" && (bgRoot.wallpaperAnimation !== "" && bgRoot.transitionProgress < 1.0)
+                visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled && previousWallpaper.source != ""
+                    && (bgRoot.videoRevealActive
+                        ? bgRoot.transitionProgress >= 1.0
+                        : (bgRoot.wallpaperAnimation !== "" && bgRoot.transitionProgress < 1.0))
                 opacity: (status === Image.Ready) ? 1 : 0
             }
 
@@ -573,18 +653,31 @@ Variants {
             }
 
 
+            // Fully transparent texture used as the "new" side of a live
+            // wallpaper reveal. Blending the old wallpaper into this reveals
+            // the mpvpaper surface below the (transparent) Quickshell window.
+            Rectangle {
+                id: videoRevealTransparentSource
+                anchors.fill: parent
+                visible: false
+                layer.enabled: bgRoot.videoRevealActive
+                color: "transparent"
+            }
+
             ShaderEffect {
                 id: transitionEffect
                 anchors.fill: wallpaper
                 layer.enabled: blurLoader.active
-                visible: !blurLoader.active && !bgRoot.wallpaperIsVideo && !bgRoot.centeredWallpaperEnabled
+                visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled
                     && bgRoot.wallpaperAnimation !== "" && bgRoot.transitionProgress < 1.0
-                    && wallpaper.status === Image.Ready
+                    && (bgRoot.videoRevealActive
+                        ? previousWallpaper.status === Image.Ready
+                        : wallpaper.status === Image.Ready)
 
                 property var fromImage: previousWallpaper
-                property var toImage: wallpaper
+                property var toImage: bgRoot.videoRevealActive ? videoRevealTransparentSource : wallpaper
                 property var source1: previousWallpaper
-                property var source2: wallpaper
+                property var source2: bgRoot.videoRevealActive ? videoRevealTransparentSource : wallpaper
                 property real time: 0.0
                 property real progress: bgRoot.transitionProgress
                 property real aspectX: width / height
@@ -623,7 +716,9 @@ Variants {
 
             Loader {
                 id: blurLoader
-                active: Config.options.lock.blur.enable && (GlobalStates.screenLocked || scaleAnim.running)
+                // Blurring a live wallpaper would only dim the mpvpaper surface
+                // below, so leave it untouched while a video is showing.
+                active: Config.options.lock.blur.enable && !bgRoot.wallpaperIsVideo && (GlobalStates.screenLocked || scaleAnim.running)
                 anchors.fill: wallpaper
                 scale: GlobalStates.screenLocked ? Config.options.lock.blur.extraZoom : 1
                 Behavior on scale {
@@ -943,8 +1038,11 @@ Variants {
                     return f / bgRoot.effectiveParallaxRatio;
                 }
                 readonly property bool locked: GlobalStates.screenLocked
-                x: (bgRoot.backgroundParallaxEnabled && !bgRoot.verticalParallax) ? (wallpaper.x * parallaxFactor * !locked) : 0
-                y: (bgRoot.backgroundParallaxEnabled && bgRoot.verticalParallax) ? (wallpaper.y * parallaxFactor * !locked) : 0
+                // mpvpaper draws a fixed surface with no parallax, so moving the
+                // widgets across it only looks like drift. Keep them pinned to
+                // their configured places while a live wallpaper is active.
+                x: (bgRoot.backgroundParallaxEnabled && !bgRoot.verticalParallax && !bgRoot.wallpaperIsVideo) ? (wallpaper.x * parallaxFactor * !locked) : 0
+                y: (bgRoot.backgroundParallaxEnabled && bgRoot.verticalParallax && !bgRoot.wallpaperIsVideo) ? (wallpaper.y * parallaxFactor * !locked) : 0
 
                 transitions: Transition {
                     PropertyAnimation {
@@ -999,6 +1097,7 @@ Variants {
                         wallpaperScale: 1
                         wallpaperSafetyTriggered: bgRoot.wallpaperSafetyTriggered
                         frameActive: bgRoot.centeredWallpaperEnabled
+                        lockAtTop: bgRoot.wallpaperIsVideo
                         frameHeight: (typeof centeredWallpaperShapeItem !== "undefined" && centeredWallpaperShapeItem) ? centeredWallpaperShapeItem.height : (Config.options?.background?.centeredWallpaperSize ?? 400)
                         frameColor: bgRoot.centeredWallpaperColor
                     }

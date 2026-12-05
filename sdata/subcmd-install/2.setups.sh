@@ -49,17 +49,9 @@ function compile_native_helpers(){
     v chmod +x "$sysmon_bin"
   fi
 
-  local watch_cpp="${REPO_ROOT}/dots/.config/quickshell/scripts/watch_downloads.cpp"
-  local watch_bin="${REPO_ROOT}/dots/.config/quickshell/scripts/watch_downloads"
-  if [[ -f "$watch_cpp" ]] && command -v g++ >/dev/null 2>&1; then
-    printf "${STY_CYAN}[$0]: Compiling inotify downloads watcher...${STY_RST}\n"
-    v g++ -O3 -std=c++20 "$watch_cpp" -o "$watch_bin"
-    v chmod +x "$watch_bin"
-  fi
-
   local monitor_cpp="${REPO_ROOT}/dots/.config/hypr/custom/scripts/monitor_devices.cpp"
   local monitor_bin="${REPO_ROOT}/dots/.config/hypr/custom/scripts/monitor_devices"
-  if [[ -f "$monitor_cpp" ]] && command -v g++ >/dev/null 2>&1; then
+  if [[ -f "$monitor_cpp" ]] && command -v g++ >/dev/null 2>&1 && pkg-config --exists libsystemd 2>/dev/null; then
     printf "${STY_CYAN}[$0]: Compiling hardware event monitor daemon...${STY_RST}\n"
     v g++ -O3 -std=c++20 "$monitor_cpp" -o "$monitor_bin" -lsystemd
     v chmod +x "$monitor_bin"
@@ -73,6 +65,20 @@ function compile_native_helpers(){
     v chmod +x "$gpu_bin"
   fi
 }
+
+function install_app_remover(){
+  local polkit_dir="${REPO_ROOT}/sdata/polkit"
+  if [[ -f "${polkit_dir}/app-remover" ]]; then
+    printf "${STY_CYAN}[$0]: Installing app-remover helper and polkit policy...${STY_RST}\n"
+    v sudo install -Dm755 "${polkit_dir}/app-remover" /usr/local/bin/app-remover
+  fi
+  if [[ -f "${polkit_dir}/org.mainstreamos.app-remover.policy" ]]; then
+    v sudo install -Dm644 "${polkit_dir}/org.mainstreamos.app-remover.policy" /usr/share/polkit-1/actions/org.mainstreamos.app-remover.policy
+  fi
+  if [[ -f "${polkit_dir}/50-app-remover.rules" ]]; then
+    v sudo install -Dm644 "${polkit_dir}/50-app-remover.rules" /etc/polkit-1/rules.d/50-app-remover.rules
+  fi
+}
 #####################################################################################
 # These python packages are installed using uv into the venv (virtual environment). Once the folder of the venv gets deleted, they are all gone cleanly. So it's considered as setups, not dependencies.
 showfun install-python-packages
@@ -83,6 +89,9 @@ v setup_user_group
 
 showfun compile_native_helpers
 v compile_native_helpers
+
+showfun install_app_remover
+v install_app_remover
 
 if [[ -d /run/systemd/system ]]; then
   if systemctl --version >/dev/null 2>&1; then

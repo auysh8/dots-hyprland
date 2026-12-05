@@ -188,7 +188,7 @@ Scope {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (["movewindow", "movewindowv2", "openwindow", "closewindow", "changefloatingmode", "workspace"].indexOf(event.name) !== -1) {
+            if (["movewindow", "movewindowv2", "openwindow", "closewindow", "changefloatingmode", "workspace", "activewindow", "activewindowv2", "fullscreen", "pin"].indexOf(event.name) !== -1) {
                 GlobalStates.superReleaseMightTrigger = false;
             }
         }

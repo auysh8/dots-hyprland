@@ -17,17 +17,29 @@ MouseArea { // Notification group area
     property int notificationCount: notifications.length
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
+    property bool visualItemsExpanded: false
+    property bool keepAllDuringCollapse: false
+    property bool isAnimatingHeight: false
+    property bool pendingExpandStart: false
+    property bool pendingCollapseStart: false
+    property real pendingStartH: 0
+    property real pendingVisibleBottom: 700
+    property real animatedHeight: 80
+    property int animGeneration: 0
     property bool popup: false
     property real padding: 10
+    readonly property real targetHeight: root.expanded ?
+        (row.implicitHeight + padding * 2) :
+        Math.min(80, row.implicitHeight + padding * 2)
     implicitHeight: background.implicitHeight
     height: implicitHeight
 
     property real dragConfirmThreshold: 70 // Drag further to discard notification
     property real dismissOvershoot: 20 // Account for gaps and bouncy animations
     property var qmlParent: root?.parent?.parent // There's something between this and the parent ListView
-    property var parentDragIndex: qmlParent?.dragIndex
-    property var parentDragDistance: qmlParent?.dragDistance
-    property var dragIndexDiff: Math.abs(parentDragIndex - index)
+    property var parentDragIndex: qmlParent?.dragIndex ?? -1
+    property var parentDragDistance: qmlParent?.dragDistance ?? 0
+    property var dragIndexDiff: Math.abs(parentDragIndex - (typeof index !== "undefined" ? index : -1))
     property real xOffset: dragIndexDiff == 0 ? parentDragDistance : 
         Math.abs(parentDragDistance) > dragConfirmThreshold ? 0 :
         dragIndexDiff == 1 ? (parentDragDistance * 0.3) :
@@ -80,10 +92,148 @@ MouseArea { // Notification group area
         }
     }
 
+    NumberAnimation {
+        id: expandHeightAnim
+        target: root
+        property: "animatedHeight"
+        duration: Appearance.animation.elementMove.duration
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Appearance.animationCurves.standard
+        onFinished: {
+            root.isAnimatingHeight = false;
+            if (!root.expanded) {
+                root.visualItemsExpanded = false;
+                root.keepAllDuringCollapse = false;
+            }
+        }
+    }
+
+    Timer {
+        id: expandSafetyTimer
+        interval: 120
+        repeat: false
+        onTriggered: {
+            if (root.pendingExpandStart) {
+                const finalTarget = row.implicitHeight + root.padding * 2;
+                const animEnd = Math.min(finalTarget, root.pendingVisibleBottom);
+                root.pendingExpandStart = false;
+                if (animEnd > root.pendingStartH + 1) {
+                    expandHeightAnim.duration = Math.min(480, Math.max(300, Math.round(260 + (animEnd - root.pendingStartH) * 0.35)));
+                    expandHeightAnim.from = root.pendingStartH;
+                    expandHeightAnim.to = animEnd;
+                    expandHeightAnim.start();
+                } else {
+                    root.isAnimatingHeight = false;
+                }
+            } else if (root.pendingCollapseStart) {
+                root.tryStartCollapseAnim(true);
+            }
+        }
+    }
+
+    Connections {
+        target: row
+        function onImplicitHeightChanged() {
+            if (root.pendingExpandStart) {
+                root.tryStartExpandAnim();
+            } else if (root.pendingCollapseStart) {
+                root.tryStartCollapseAnim(false);
+            } else if (root.isAnimatingHeight && root.expanded && expandHeightAnim.running) {
+                const finalTarget = row.implicitHeight + root.padding * 2;
+                const newEnd = Math.min(finalTarget, root.pendingVisibleBottom);
+                if (newEnd > expandHeightAnim.to + 2) {
+                    expandHeightAnim.stop();
+                    expandHeightAnim.from = root.animatedHeight;
+                    expandHeightAnim.to = newEnd;
+                    expandHeightAnim.start();
+                }
+            }
+        }
+    }
+
+    function tryStartExpandAnim() {
+        if (!root.pendingExpandStart) return;
+        const finalTarget = row.implicitHeight + root.padding * 2;
+        const animEnd = Math.min(finalTarget, root.pendingVisibleBottom);
+        if (animEnd <= root.pendingStartH + 1) return;
+
+        root.pendingExpandStart = false;
+        expandSafetyTimer.stop();
+        expandHeightAnim.stop();
+        expandHeightAnim.duration = Math.min(480, Math.max(300, Math.round(260 + (animEnd - root.pendingStartH) * 0.35)));
+        expandHeightAnim.from = root.pendingStartH;
+        expandHeightAnim.to = animEnd;
+        expandHeightAnim.start();
+    }
+
+    function tryStartCollapseAnim(forceNow) {
+        if (!root.pendingCollapseStart) return;
+        const collapsedH = Math.min(80, row.implicitHeight + root.padding * 2);
+        if (!forceNow && !root.keepAllDuringCollapse && collapsedH >= root.pendingStartH - 1) return;
+
+        root.pendingCollapseStart = false;
+        expandSafetyTimer.stop();
+        expandHeightAnim.stop();
+        if (root.pendingStartH <= collapsedH + 1) {
+            root.visualItemsExpanded = false;
+            root.keepAllDuringCollapse = false;
+            root.isAnimatingHeight = false;
+            return;
+        }
+        expandHeightAnim.duration = Math.min(420, Math.max(260, Math.round(230 + (root.pendingStartH - collapsedH) * 0.3)));
+        expandHeightAnim.from = root.pendingStartH;
+        expandHeightAnim.to = collapsedH;
+        expandHeightAnim.start();
+    }
+
     function toggleExpanded() {
-        if (expanded) implicitHeightAnim.enabled = true;
-        else implicitHeightAnim.enabled = false;
-        root.expanded = !root.expanded;
+        const gen = ++root.animGeneration;
+        expandHeightAnim.stop();
+        expandSafetyTimer.stop();
+        root.pendingExpandStart = false;
+        root.pendingCollapseStart = false;
+
+        const startH = background.height;
+        const listH = (root.qmlParent && root.qmlParent.height > 0) ? root.qmlParent.height : 700;
+        const contentY = (root.qmlParent && root.qmlParent.contentY !== undefined) ? root.qmlParent.contentY : 0;
+        const visibleBottom = Math.max(listH, contentY + listH - root.y + 40);
+
+        root.pendingVisibleBottom = visibleBottom;
+
+        if (!root.expanded) {
+            // Lock clip height at startH while Repeater populates and lays out newly added items
+            root.pendingStartH = startH;
+            root.animatedHeight = startH;
+            root.isAnimatingHeight = true;
+            root.pendingExpandStart = true;
+            root.keepAllDuringCollapse = false;
+            root.visualItemsExpanded = true;
+            root.expanded = true;
+
+            expandSafetyTimer.restart();
+            Qt.callLater(() => {
+                if (root.animGeneration === gen) root.tryStartExpandAnim();
+            });
+        } else {
+            // For >2 items keep cards rendered while clipping container slides up;
+            // for <=2 items shrink summary layout smoothly together with container.
+            const keepExpandedVisuals = root.notificationCount > 2;
+            const clampedStart = Math.min(startH, visibleBottom);
+            root.pendingStartH = clampedStart;
+            root.keepAllDuringCollapse = keepExpandedVisuals;
+            root.visualItemsExpanded = keepExpandedVisuals;
+            root.animatedHeight = clampedStart;
+            root.isAnimatingHeight = true;
+            root.pendingCollapseStart = true;
+            root.expanded = false;
+
+            expandSafetyTimer.restart();
+            Qt.callLater(() => {
+                if (root.animGeneration === gen) {
+                    root.tryStartCollapseAnim(keepExpandedVisuals);
+                }
+            });
+        }
     }
 
     DragManager { // Drag manager
@@ -93,7 +243,7 @@ MouseArea { // Notification group area
         automaticallyReset: false
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
-        onPressed: {
+        onPressed: (mouse) => {
             if (mouse.button === Qt.RightButton) 
                 root.toggleExpanded();
         }
@@ -143,15 +293,8 @@ MouseArea { // Notification group area
         }
         
         clip: true
-        implicitHeight: root.expanded ? 
-            row.implicitHeight + padding * 2 :
-            Math.min(80, row.implicitHeight + padding * 2)
+        implicitHeight: root.isAnimatingHeight ? root.animatedHeight : root.targetHeight
         height: implicitHeight
-
-        Behavior on implicitHeight {
-            id: implicitHeightAnim
-            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-        }
 
         RowLayout { // Left column for icon, right column for content
             id: row
@@ -173,13 +316,8 @@ MouseArea { // Notification group area
 
             ColumnLayout { // Content
                 Layout.fillWidth: true
-                spacing: expanded ? (root.multipleNotifications ? 
-                    (notificationGroup?.notifications[root.notificationCount - 1].image != "") ? 35 : 
-                    5 : 0) : 0
-                // spacing: 00
-                Behavior on spacing {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
+                spacing: root.visualItemsExpanded ? (root.multipleNotifications ? 
+                    (notificationGroup?.notifications[root.notificationCount - 1]?.image ? 35 : 5) : 0) : 0
 
                 Item { // App name (or summary when there's only 1 notif) and time
                     id: topRow
@@ -238,24 +376,20 @@ MouseArea { // Notification group area
                 ColumnLayout { // Notification items
                     id: notificationsColumn
                     Layout.fillWidth: true
-                    spacing: root.expanded ? 5 : 3
-
-                    Behavior on spacing {
-                        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                    }
+                    spacing: root.visualItemsExpanded ? 5 : 3
 
                     Repeater {
-                        model: root.expanded ? root.notifications.slice().reverse() : 
+                        model: (root.expanded || root.keepAllDuringCollapse) ? root.notifications.slice().reverse() : 
                             root.notifications.slice().reverse().slice(0, 2)
 
                         delegate: NotificationItem {
                             required property int index
                             required property var modelData
                             notificationObject: modelData
-                            expanded: root.expanded
+                            expanded: root.visualItemsExpanded
                             onlyNotification: (root.notificationCount === 1)
-                            opacity: (!root.expanded && index == 1 && root.notificationCount > 2) ? 0.5 : 1
-                            visible: root.expanded || (index < 2)
+                            opacity: (!root.visualItemsExpanded && index == 1 && root.notificationCount > 2) ? 0.5 : 1
+                            visible: (root.expanded || root.keepAllDuringCollapse) || (index < 2)
                             Layout.fillWidth: true
                             qmlParent: root
                         }

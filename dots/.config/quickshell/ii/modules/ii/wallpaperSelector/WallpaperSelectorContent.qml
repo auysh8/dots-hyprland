@@ -20,6 +20,8 @@ MouseArea {
         const totalImageMargin = (Appearance.sizes.wallpaperSelectorItemMargins + Appearance.sizes.wallpaperSelectorItemPadding) * 2;
         const thumbnailSizeName = Images.thumbnailSizeNameForDimensions(grid.cellWidth - totalImageMargin, grid.cellHeight - totalImageMargin);
         Wallpapers.generateThumbnail(thumbnailSizeName);
+        // Videos are thumbnailed separately with ffmpeg (mpvpaper renders them on apply)
+        Wallpapers.generateVideoThumbnails();
         // Also pre-crop wallpapers to parallax resolution for seamless transitions without loss of sharpness
         Wallpapers.generateCrops(Wallpapers.cropWidth, Wallpapers.cropHeight);
     }
@@ -28,6 +30,10 @@ MouseArea {
         target: Wallpapers
         function onDirectoryChanged() {
             root.updateThumbnails();
+        }
+        function onIncludeVideosChanged() {
+            // Keeps video thumbnails ready if the browse filter ever changes.
+            Wallpapers.generateVideoThumbnails();
         }
     }
 
@@ -398,7 +404,7 @@ MouseArea {
                             positionViewAtIndex(currentIndex, GridView.Contain);
                             const filePath = grid.model.get(currentIndex, "filePath");
                             const isDir = grid.model.get(currentIndex, "fileIsDir");
-                            if (!isDir && filePath && Config.options.background.enableWallpaperPreview && GlobalStates.wallpaperSelectorTarget !== "lockWall") {
+                            if (!isDir && filePath && !Wallpapers.isVideoPath(filePath) && Config.options.background.enableWallpaperPreview && GlobalStates.wallpaperSelectorTarget !== "lockWall") {
                                 Wallpapers.startPreview(filePath);
                             }
                         }
@@ -421,7 +427,7 @@ MouseArea {
 
                             onEntered: {
                                 grid.currentIndex = index;
-                                if (!fileModelData.fileIsDir && Config.options.background.enableWallpaperPreview && GlobalStates.wallpaperSelectorTarget !== "lockWall") {
+                                if (!fileModelData.fileIsDir && !Wallpapers.isVideoPath(fileModelData.filePath) && Config.options.background.enableWallpaperPreview && GlobalStates.wallpaperSelectorTarget !== "lockWall") {
                                     Wallpapers.startPreview(fileModelData.filePath);
                                 }
                             }

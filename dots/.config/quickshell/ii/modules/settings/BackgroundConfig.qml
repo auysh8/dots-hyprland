@@ -41,7 +41,7 @@ ContentPage {
     function displayPathFor(path) {
         if (!path) return "";
         return /\.(mp4|webm|mkv|avi|mov)$/i.test(path)
-            ? (Config.options.background.thumbnailPath || "")
+            ? Wallpapers.videoThumbnailPath(path)
             : path
     }
 

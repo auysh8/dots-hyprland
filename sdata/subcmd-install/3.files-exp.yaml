@@ -16,6 +16,10 @@ patterns:
   - from: "dots/.config/quickshell/ii"
     to: "$XDG_CONFIG_HOME/quickshell/ii"
     mode: "sync"
+  - from: "dots/.config/quickshell/scripts"
+    to: "$XDG_CONFIG_HOME/quickshell/scripts"
+    mode: "sync"
+    excludes: ["venv"]
   # Conditionally install these files
   - from: "dots/.config/fish"
     to: "$XDG_CONFIG_HOME/fish"
@@ -48,10 +52,10 @@ patterns:
     mode: "sync"
     excludes: ["custom", "hyprlock.conf", "hypridle.conf"]
   # Hyprland special files
-  - from: "dots/.config/hypr/hypridle.conf.new"
+  - from: "dots/.config/hypr/hypridle.conf"
     to: "$XDG_CONFIG_HOME/hypr/hypridle.conf"
     mode: "soft-backup"
-  - from: "dots/.config/hypr/hyprlock.conf.new"
+  - from: "dots/.config/hypr/hyprlock.conf"
     to: "$XDG_CONFIG_HOME/hypr/hyprlock.conf"
     mode: "soft-backup"
   - from: "dots/.config/hypr/custom"

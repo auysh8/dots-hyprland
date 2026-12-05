@@ -430,13 +430,35 @@ async def get_or_init_client(
 
         return None
 
+last_activity_time = time.time()
+IDLE_TIMEOUT_SECONDS = 600  # 10 minutes of inactivity
+
+async def check_idle_timeout():
+    """Periodically check if the server has been idle and can exit to free RAM."""
+    while True:
+        try:
+            await asyncio.sleep(30)
+            if time.time() - last_activity_time >= IDLE_TIMEOUT_SECONDS:
+                logger.info(f"Idle timeout reached ({IDLE_TIMEOUT_SECONDS}s inactive). Exiting to free RAM for systemd socket activation.")
+                os.kill(os.getpid(), signal.SIGTERM)
+                break
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.error(f"Error in idle timeout checker: {e}")
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
         await get_or_init_client(force_refresh=True)
     except Exception as e:
         logger.error(f"Startup init error: {e}")
+    idle_task = None
+    if os.environ.get("LISTEN_FDS"):
+        idle_task = asyncio.create_task(check_idle_timeout())
     yield
+    if idle_task:
+        idle_task.cancel()
     global client
     if client:
         try:
@@ -445,6 +467,12 @@ async def lifespan(app: FastAPI):
             pass
 
 app = FastAPI(lifespan=lifespan)
+
+@app.middleware("http")
+async def track_activity(request, call_next):
+    global last_activity_time
+    last_activity_time = time.time()
+    return await call_next(request)
 
 ERROR_PATTERNS = [
     "i seem to be encountering an error",
@@ -601,6 +629,12 @@ def free_port(port: int = 8765):
         logger.warning(f"Port cleanup check encountered: {e}")
 
 if __name__ == "__main__":
-    free_port(8765)
-    import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8765)
+    listen_fds = os.environ.get("LISTEN_FDS")
+    if listen_fds and int(listen_fds) > 0:
+        logger.info("Starting via systemd socket activation on fd 3")
+        import uvicorn
+        uvicorn.run(app, fd=3)
+    else:
+        free_port(8765)
+        import uvicorn
+        uvicorn.run(app, host="127.0.0.1", port=8765)

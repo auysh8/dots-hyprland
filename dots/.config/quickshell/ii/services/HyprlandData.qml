@@ -45,6 +45,10 @@ Singleton {
     }
 
     // Internals
+    property bool _dirtyClients: false
+    property bool _dirtyMonitors: false
+    property bool _dirtyLayers: false
+    property bool _dirtyWorkspaces: false
 
     function updateWindowList() {
         getClients.running = true;
@@ -70,6 +74,59 @@ Singleton {
         updateWorkspaces();
     }
 
+    function _scheduleRefresh(clients, workspaces, monitors, layers) {
+        if (clients) _dirtyClients = true;
+        if (workspaces) _dirtyWorkspaces = true;
+        if (monitors) _dirtyMonitors = true;
+        if (layers) _dirtyLayers = true;
+        flushTimer.restart();
+    }
+
+    Timer {
+        id: flushTimer
+        interval: 60
+        repeat: false
+        onTriggered: {
+            let needsRetry = false;
+            if (root._dirtyClients) {
+                if (!getClients.running) {
+                    root._dirtyClients = false;
+                    getClients.running = true;
+                } else {
+                    needsRetry = true;
+                }
+            }
+            if (root._dirtyWorkspaces) {
+                if (!getWorkspaces.running && !getActiveWorkspace.running) {
+                    root._dirtyWorkspaces = false;
+                    getWorkspaces.running = true;
+                    getActiveWorkspace.running = true;
+                } else {
+                    needsRetry = true;
+                }
+            }
+            if (root._dirtyMonitors) {
+                if (!getMonitors.running) {
+                    root._dirtyMonitors = false;
+                    getMonitors.running = true;
+                } else {
+                    needsRetry = true;
+                }
+            }
+            if (root._dirtyLayers) {
+                if (!getLayers.running) {
+                    root._dirtyLayers = false;
+                    getLayers.running = true;
+                } else {
+                    needsRetry = true;
+                }
+            }
+            if (needsRetry) {
+                flushTimer.restart();
+            }
+        }
+    }
+
     function biggestWindowForWorkspace(workspaceId) {
         const windowsInThisWorkspace = HyprlandData.windowList.filter(w => w.workspace.id == workspaceId);
         return windowsInThisWorkspace.reduce((maxWin, win) => {
@@ -87,9 +144,25 @@ Singleton {
         target: Hyprland
 
         function onRawEvent(event) {
-            // console.log("Hyprland raw event:", event.name);
-            if (["openlayer", "closelayer", "screencast"].includes(event.name)) return;
-            updateAll()
+            const name = event.name;
+            if (["openlayer", "closelayer", "screencast", "activelayout", "submap", "bell"].includes(name)) return;
+
+            if (["windowtitle", "windowtitlev2", "activewindow", "activewindowv2",
+                 "changefloatingmode", "urgent", "pin", "fullscreen",
+                 "togglegroup", "moveintogroup", "moveoutofgroup"].includes(name)) {
+                root._scheduleRefresh(true, false, false, false);
+            } else if (["openwindow", "closewindow", "movewindow", "movewindowv2"].includes(name)) {
+                root._scheduleRefresh(true, true, false, false);
+            } else if (["workspace", "workspacev2", "createworkspace", "createworkspacev2",
+                        "destroyworkspace", "destroyworkspacev2", "renameworkspace",
+                        "activespecial", "activespecialv2",
+                        "focusedmon", "focusedmonv2", "moveworkspace", "moveworkspacev2"].includes(name)) {
+                root._scheduleRefresh(false, true, true, false);
+            } else if (["monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2"].includes(name)) {
+                root._scheduleRefresh(false, true, true, true);
+            } else {
+                root._scheduleRefresh(true, true, true, true);
+            }
         }
     }
 

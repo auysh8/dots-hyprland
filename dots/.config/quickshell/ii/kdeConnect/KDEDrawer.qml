@@ -221,11 +221,13 @@ Scope {
         }
     }
 
-    /* --- HOT CORNER POLL (Hyprland) --- */
+    /* --- HOT CORNER POLL (Hyprland) ---
+       Idle corner wake-up is handled by cornerWakePanel (zero spawns).
+       cornerPoll only runs while the pill/drawer is active to track pill hover & auto-close. */
     Timer {
         id: cornerPoll
-        interval: slowCornerPollMs
-        running: true
+        interval: fastCornerPollMs
+        running: isPillVisible || isOpen || isDragging || isTransferring
         repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -342,6 +344,38 @@ Scope {
 
 
 
+    /* --- HOT CORNER WAKE SENSOR (zero-spawn idle trigger) --- */
+    Variants {
+        model: Quickshell.screens
+
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            anchors { right: true; bottom: true }
+            visible: !isOpen && !isPillVisible
+
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "kde-connect-drawer-corner-wake"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            exclusionMode: ExclusionMode.Ignore
+
+            color: "transparent"
+            implicitWidth: 6
+            implicitHeight: 6
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.NoButton
+                onEntered: {
+                    isPillVisible = true
+                    autohideTimer.restart()
+                    edgeOpenTimer.stop()
+                }
+            }
+        }
+    }
+
     /* --- WINDOW --- */
     Variants {
         model: Quickshell.screens
@@ -421,7 +455,7 @@ Scope {
                 Timer {
                     id: hoverDebounceTimer
                     interval: 100
-                    running: true
+                    running: kdeRoot.isOpen || kdeRoot.isPillVisible || kdeRoot.drawerHovered
                     repeat: true
                     onTriggered: {
                         // If the drawer or the extended area is hovered, stay open

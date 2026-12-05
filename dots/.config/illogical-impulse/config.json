@@ -18,6 +18,8 @@
     "tool": "functions"
   },
   "appearance": {
+    "animationProfile": "classic",
+    "animationsEnabled": true,
     "borderless": true,
     "extraBackgroundTint": true,
     "fakeScreenRounding": 2,
@@ -102,7 +104,7 @@
     },
     "splitRatio": "25",
     "splitSide": "left",
-    "thumbnailPath": "",
+    "thumbnailPath": "/home/auysh/.config/hypr/custom/scripts/mpvpaper_thumbnails/minimal-charmander-pokeball-live-wallpaper-wallsflow-com.mp4.jpg",
     "transitionBezierCurve": [
       0.28,
       0.81,
@@ -114,7 +116,7 @@
     "transitionDurationMs": 2350,
     "transitionEasingMode": "customBezier",
     "wallpaperAnimation": "wp_disc",
-    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/kryto.png",
+    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/Wanderers Beneath the Snow-Capped Peaks.png",
     "widgets": {
       "calendar": {
         "enable": true,
@@ -159,14 +161,14 @@
         "placementStrategy": "free",
         "quote": {
           "enable": true,
-          "followClock": false,
-          "text": "Knowledge is better than mere ritual."
+          "followClock": true,
+          "text": "The soul is never born and never dies."
         },
         "showOnlyWhenLocked": false,
         "style": "cookie",
         "styleLocked": "pixel",
-        "x": 1519.59375,
-        "y": 12
+        "x": 1454.984375,
+        "y": 36
       },
       "customImage": {
         "enable": true,
@@ -224,7 +226,7 @@
         "enable": true,
         "placementStrategy": "free",
         "x": 1644,
-        "y": 720
+        "y": 708
       },
       "userCard": {
         "enable": false,
@@ -317,8 +319,8 @@
       "enable": true,
       "enableGPS": true,
       "fetchInterval": 10,
-      "latitude": 28.512776,
-      "longitude": 77.412016,
+      "latitude": 28.512886,
+      "longitude": 77.411617,
       "useUSCS": false
     },
     "workspaces": {
@@ -379,7 +381,8 @@
       "code",
       "sonora",
       "antigravity",
-      "org.mozilla.thunderbird"
+      "org.mozilla.thunderbird",
+      "metrolist"
     ],
     "pinnedOnStartup": false
   },
@@ -438,7 +441,7 @@
   "media": {
     "audioReactiveGlow": true,
     "filterDuplicatePlayers": true,
-    "islandBackgroundStyle": "glow",
+    "islandBackgroundStyle": "coverArt",
     "islandGlowBrightness": 0.38,
     "preferredPlayer": "",
     "progressBarStyle": "fluid"

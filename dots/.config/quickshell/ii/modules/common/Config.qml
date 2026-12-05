@@ -105,6 +105,8 @@ Singleton {
             }
 
             property JsonObject appearance: JsonObject {
+                property string animationProfile: "expressive"
+                property bool animationsEnabled: true
                 property bool borderless: true
                 property bool extraBackgroundTint: true
                 property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen

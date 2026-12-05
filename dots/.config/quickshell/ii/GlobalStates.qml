@@ -47,11 +47,19 @@ Singleton {
     property bool settingsModalOpen: false
 
     onSidebarRightOpenChanged: {
+        root.superReleaseMightTrigger = false;
         if (GlobalStates.sidebarRightOpen) {
             Notifications.timeoutAll();
             Notifications.markAllRead();
         }
     }
+    onSidebarLeftOpenChanged: root.superReleaseMightTrigger = false
+    onMediaControlsOpenChanged: root.superReleaseMightTrigger = false
+    onOskOpenChanged: root.superReleaseMightTrigger = false
+    onOverlayOpenChanged: root.superReleaseMightTrigger = false
+    onSessionOpenChanged: root.superReleaseMightTrigger = false
+    onSettingsModalOpenChanged: root.superReleaseMightTrigger = false
+    onWallpaperSelectorOpenChanged: root.superReleaseMightTrigger = false
 
     GlobalShortcut {
         name: "workspaceNumber"
@@ -59,18 +67,9 @@ Singleton {
 
         onPressed: {
             root.superDown = true
-            root.superReleaseMightTrigger = true
         }
         onReleased: {
             root.superDown = false
-            if (root.superReleaseMightTrigger && !root.spotlightOpen) {
-                root.superReleaseMightTrigger = false;
-                if (Config?.options?.panelFamily === "waffle") {
-                    root.searchOpen = !root.searchOpen;
-                } else {
-                    root.overviewOpen = !root.overviewOpen;
-                }
-            }
         }
     }
 }

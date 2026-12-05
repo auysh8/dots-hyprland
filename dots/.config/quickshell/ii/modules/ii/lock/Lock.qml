@@ -7,6 +7,7 @@ import qs.modules.common.panels.lock
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 
 LockScreen {
     id: root
@@ -37,10 +38,20 @@ LockScreen {
         context: root.context
     }
 
+    // Keeps the mpvpaper live wallpaper in sync with the lock state: shows the
+    // lock screen video while locked and restores the desktop video on unlock.
+    Process {
+        id: lockWallpaperProc
+        command: []
+    }
+
     // Single batch for lock and unlock so we don't race multiple hyprctl calls
     Connections {
         target: GlobalStates
         function onScreenLockedChanged() {
+            lockWallpaperProc.command = ["bash", Quickshell.shellPath("scripts/videos/lock-video.sh"), GlobalStates.screenLocked ? "lock" : "unlock"]
+            lockWallpaperProc.running = false
+            lockWallpaperProc.running = true
             if (GlobalStates.screenLocked) {
                 // Lock: save workspace per monitor and move all to temp workspace in one batch
                 var next = {}

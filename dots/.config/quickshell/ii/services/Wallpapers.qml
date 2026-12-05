@@ -23,14 +23,43 @@ Singleton {
     property url defaultFolder: Qt.resolvedUrl(`${Directories.pictures}/Wallpapers`)
     property alias folderModel: folderModel // Expose for direct binding when needed
     property string searchQuery: ""
-    readonly property list<string> extensions: [ // TODO: add videos
+    // Image formats handled by the thumbnail/crop pipelines. Videos stay out of
+    // these lists: they are rendered by mpvpaper and thumbnailed with ffmpeg.
+    readonly property list<string> extensions: [
         "jpg", "jpeg", "png", "webp", "avif", "bmp", "svg"
     ]
+    readonly property list<string> videoExtensions: ["mp4", "webm", "mkv", "avi", "mov"]
+    // Videos are selectable everywhere, including the lock-screen picker: the
+    // Quickshell lock surface plays them through mpvpaper while locked.
+    property bool includeVideos: true
+    readonly property list<string> browseExtensions: root.includeVideos
+        ? [...root.extensions, ...root.videoExtensions]
+        : root.extensions
+    // Same directory switchwall.sh extracts frames into, so applying a video
+    // reuses the thumbnail the picker already made.
+    readonly property string videoThumbnailDirectory: `${FileUtils.trimFileProtocol(Directories.config)}/hypr/custom/scripts/mpvpaper_thumbnails`
+
+    function isVideoPath(path) {
+        if (!path || path.length === 0) return false;
+        const lower = path.toLowerCase();
+        return root.videoExtensions.some(ext => lower.endsWith(`.${ext}`));
+    }
+
+    // switchwall.sh names its extracted frame "<file name>.jpg".
+    function videoThumbnailPath(path) {
+        if (!path || path.length === 0) return "";
+        return `${root.videoThumbnailDirectory}/${path.split("/").pop()}.jpg`;
+    }
+
     property list<string> wallpapers: [] // List of absolute file paths (without file://)
     readonly property bool thumbnailGenerationRunning: thumbgenProc.running
     property real thumbnailGenerationProgress: 0
     property string previewPath: ""
     property string confirmedPath: ""
+    // Still image the live-wallpaper reveal should transition from. Set by
+    // apply() because the config path is already replaced by the time
+    // switchwall.sh finishes.
+    property string videoRevealFrom: ""
     // Screen resolution for crop cache — set by Background.qml on first load
     property int screenWidth: 1920
     property int screenHeight: 1080
@@ -41,6 +70,7 @@ Singleton {
     signal changed()
     signal thumbnailGenerated(directory: string)
     signal thumbnailGeneratedFile(filePath: string)
+    signal videoThumbnailsGenerated(directory: string)
 
     function load () {} // For forcing initialization
 
@@ -72,10 +102,31 @@ Singleton {
         }
     }
 
+    // Captures the still currently on screen so Background can reveal a live
+    // wallpaper from it. switchwall.sh only writes the new config path once
+    // mpvpaper is actually rendering, so the background stays on this still
+    // until then. Shared by the picker and the slideshow.
+    function prepareVideoReveal() {
+        const current = Config.options?.background?.wallpaperPath ?? "";
+        const currentThumb = Config.options?.background?.thumbnailPath ?? "";
+        root.videoRevealFrom = root.isVideoPath(current)
+            ? (currentThumb.length > 0 ? currentThumb : root.videoThumbnailPath(current))
+            : current;
+        // Do not switch to the video early: confirmedPath would make the window
+        // transparent before the video surface exists.
+        root.confirmedPath = "";
+        confirmedPathClearTimer.stop();
+    }
+
     function apply(path, darkMode = Appearance.m3colors.darkmode, keepSlideshow = false) {
         if (!path || path.length === 0) return;
-        root.confirmedPath = path;
-        confirmedPathClearTimer.restart();
+        if (root.isVideoPath(path)) {
+            root.prepareVideoReveal();
+        } else {
+            root.videoRevealFrom = "";
+            root.confirmedPath = path;
+            confirmedPathClearTimer.restart();
+        }
         const args = [Directories.wallpaperSwitchScriptPath, "--mode", darkMode ? "dark" : "light", "--image", path];
         if (keepSlideshow) args.push("--keep-slideshow");
         Quickshell.execDetached(args);
@@ -160,7 +211,7 @@ Singleton {
         id: folderModel
         folder: Qt.resolvedUrl(root.defaultFolder)
         caseSensitive: false
-        nameFilters: root.extensions.map(ext => `*${searchQuery.split(" ").filter(s => s.length > 0).map(s => `*${s}*`)}*.${ext}`)
+        nameFilters: root.browseExtensions.map(ext => `*${searchQuery.split(" ").filter(s => s.length > 0).map(s => `*${s}*`)}*.${ext}`)
         showDirs: true
         showDotAndDotDot: false
         showOnlyReadable: true
@@ -210,6 +261,41 @@ Singleton {
         onExited: (exitCode, exitStatus) => {
             // print("[Wallpapers] Thumbnail generation completed with exit code", exitCode)
             root.thumbnailGenerated(thumbgenProc.directory)
+        }
+    }
+
+    // Video thumbnail generation
+    // One still frame per video, written where switchwall.sh expects it.
+    readonly property bool videoThumbnailGenerationRunning: videoThumbgenProc.running
+
+    function generateVideoThumbnails() {
+        if (!root.includeVideos) return;
+        const dir = FileUtils.trimFileProtocol(root.directory)
+        if (!dir || dir.length === 0) return;
+        videoThumbgenProc.directory = dir
+        videoThumbgenProc.running = false
+        videoThumbgenProc.command = ["bash", "-c", [
+            `mkdir -p '${root.videoThumbnailDirectory}' || exit 0`,
+            "shopt -s nullglob nocaseglob",
+            `for f in '${dir}'/*.{${root.videoExtensions.join(",")}}; do`,
+            `    out='${root.videoThumbnailDirectory}'/$(basename "$f").jpg`,
+            '    [ -s "$out" ] && continue',
+            `    dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f" 2>/dev/null)`,
+            `    seek=$(awk -v d="\${dur:-0}" 'BEGIN { printf "%.2f", d / 2 }' 2>/dev/null)`,
+            '    seek_args=()',
+            `    if [ -n "$seek" ] && [ "$seek" != "0.00" ]; then seek_args=(-ss "$seek"); fi`,
+            `    ffmpeg -y -loglevel error "\${seek_args[@]}" -i "$f" -vf 'scale=800:-1:flags=fast_bilinear' -vframes 1 -q:v 5 "$out" >/dev/null 2>&1 || true`,
+            "done",
+            "exit 0",
+        ].join("\n")]
+        videoThumbgenProc.running = true
+    }
+
+    Process {
+        id: videoThumbgenProc
+        property string directory
+        onExited: (exitCode, exitStatus) => {
+            root.videoThumbnailsGenerated(videoThumbgenProc.directory)
         }
     }
 

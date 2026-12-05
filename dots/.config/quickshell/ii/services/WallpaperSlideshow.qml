@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
+import qs
 import qs.modules.common
 import qs.modules.common.functions
 import qs.services
@@ -44,9 +45,9 @@ Singleton {
         return root.defaultFolder
     }
 
-    // Videos are left out on purpose: each one tears down and respawns
-    // mpvpaper on every monitor, which is not something to do on a timer.
-    readonly property list<string> extensions: ["jpg", "jpeg", "png", "webp", "bmp", "avif"]
+    // Live wallpapers are rotated too: switchwall.sh starts mpvpaper and
+    // Background reveals the video from the still on screen.
+    readonly property list<string> extensions: ["jpg", "jpeg", "png", "webp", "bmp", "avif", "mp4", "webm", "mkv", "avi", "mov"]
 
     // Regenerating the palette costs a second of work plus a reload every
     // client feels, so it gets a floor a plain image swap doesn't need.
@@ -86,6 +87,9 @@ Singleton {
     function rotate(force = false) {
         if (!root.active && !force) return
         if (Config.themeApplyInProgress ?? false) return
+        // Do not swap the wallpaper behind the lock screen: with a live lock
+        // wallpaper this would restart mpvpaper and steal the lock video.
+        if (!force && GlobalStates.screenLocked) return
         if (!force && root._anythingFullscreen()) return
         listProc.running = false
         listProc.running = true
@@ -142,7 +146,14 @@ Singleton {
 
     function apply(path) {
         if (!path || path.length === 0) return
-        Wallpapers.confirmedPath = path
+        if (Wallpapers.isVideoPath(path)) {
+            // Snapshot the still on screen so the video gets the same reveal
+            // transition as a wallpaper picked by hand.
+            Wallpapers.prepareVideoReveal()
+        } else {
+            Wallpapers.videoRevealFrom = ""
+            Wallpapers.confirmedPath = path
+        }
         // --keep-slideshow is what separates a tick from someone choosing a
         // single wallpaper; without it the script reads this as the user
         // picking one and turns the rotation off mid-run.

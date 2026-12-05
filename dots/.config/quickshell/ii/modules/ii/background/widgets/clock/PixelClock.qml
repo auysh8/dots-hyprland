@@ -61,9 +61,10 @@ Item {
     }
     readonly property var fringeSamples: ringSamples(16, fringeSize)
 
-    StyledDropShadow {
+    StyledRectangularShadow {
         id: glyphShadow
         target: glyphStage
+        radius: 0
         visible: Config.options.background.widgets.enableShadows ?? false
     }
 
