@@ -104,7 +104,7 @@
     },
     "splitRatio": "25",
     "splitSide": "left",
-    "thumbnailPath": "/home/auysh/.config/hypr/custom/scripts/mpvpaper_thumbnails/minimal-charmander-pokeball-live-wallpaper-wallsflow-com.mp4.jpg",
+    "thumbnailPath": "/home/auysh/.config/hypr/custom/scripts/mpvpaper_thumbnails/animated-cartoon-icons-in-suits-live-wallpaper-wallsflow-com.mp4.jpg",
     "transitionBezierCurve": [
       0.28,
       0.81,
@@ -162,13 +162,13 @@
         "quote": {
           "enable": true,
           "followClock": true,
-          "text": "The soul is never born and never dies."
+          "text": "A man is his own friend and his own enemy."
         },
         "showOnlyWhenLocked": false,
         "style": "cookie",
         "styleLocked": "pixel",
-        "x": 1454.984375,
-        "y": 36
+        "x": 1596,
+        "y": 24
       },
       "customImage": {
         "enable": true,
@@ -194,7 +194,7 @@
         "showTitles": true,
         "sizeMode": "1x3",
         "x": 1500,
-        "y": 348
+        "y": 324
       },
       "notes": {
         "enable": false,
@@ -226,7 +226,7 @@
         "enable": true,
         "placementStrategy": "free",
         "x": 1644,
-        "y": 708
+        "y": 756
       },
       "userCard": {
         "enable": false,
