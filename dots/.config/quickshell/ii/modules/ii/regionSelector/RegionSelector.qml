@@ -38,6 +38,12 @@ Scope {
         GlobalStates.regionSelectorOpen = true
     }
 
+    function annotate() {
+        root.action = RegionSelection.SnipAction.Copy
+        root.selectionMode = RegionSelection.SelectionMode.Annotate
+        GlobalStates.regionSelectorOpen = true
+    }
+
     function search() {
         root.action = RegionSelection.SnipAction.Search
         if (Config.options.search.imageSearch.useCircleSelection) {
@@ -73,19 +79,22 @@ Scope {
     IpcHandler {
         target: "region"
 
-        function screenshot() {
+        function screenshot(): void {
             root.screenshot()
         }
-        function search() {
+        function annotate(): void {
+            root.annotate()
+        }
+        function search(): void {
             root.search()
         }
-        function ocr() {
+        function ocr(): void {
             root.ocr()
         }
-        function record() {
+        function record(): void {
             root.record()
         }
-        function recordWithSound() {
+        function recordWithSound(): void {
             root.recordWithSound()
         }
     }
@@ -94,6 +103,11 @@ Scope {
         name: "regionScreenshot"
         description: "Takes a screenshot of the selected region"
         onPressed: root.screenshot()
+    }
+    GlobalShortcut {
+        name: "regionAnnotate"
+        description: "Annotate screen and snip the selected region"
+        onPressed: root.annotate()
     }
     GlobalShortcut {
         name: "regionSearch"

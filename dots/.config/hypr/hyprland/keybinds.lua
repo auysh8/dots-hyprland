@@ -76,6 +76,7 @@ hl.bind("CTRL + SUPER + P", hl.dsp.global("quickshell:panelFamilyCycle"), { desc
 --# Screenshot, Record, OCR, Color picker, Clipboard history
 -- Note: SUPER + V (clipboard) and SUPER + Period (emojis) are handled natively by quickshell:overviewClipboardToggle / quickshell:overviewEmojiToggle (lines 35-36)
 hl.bind("SUPER + SHIFT + S", hl.dsp.global("quickshell:regionScreenshot"), { description = "Utilities: Screen snip" })
+hl.bind("SUPER + SHIFT + D", hl.dsp.global("quickshell:regionAnnotate"), { description = "Utilities: Screen annotate & snip" })
 hl.bind("SUPER + SHIFT + A", hl.dsp.global("quickshell:regionSearch"), { description = "Utilities: Google Lens" })
 --# OCR
 hl.bind("SUPER + SHIFT + X", hl.dsp.global("quickshell:regionOcr"),

@@ -18,7 +18,7 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "quickshell:regionSelector"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: root.phase === RegionSelection.Phase.Select ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
     anchors {
         left: true
@@ -30,11 +30,12 @@ PanelWindow {
     // Modes
     // TODO: Ask: sidebar AI
     enum SnipAction { Copy, Edit, Search, CharRecognition, Record, RecordWithSound } 
-    enum SelectionMode { RectCorners, Circle }
+    enum SelectionMode { RectCorners, Circle, Annotate }
     enum Phase { Select, Post }
     property var action: RegionSelection.SnipAction.Copy
     property var selectionMode: RegionSelection.SelectionMode.RectCorners
     property var phase: RegionSelection.Phase.Select
+    readonly property bool isAnnotating: root.selectionMode === RegionSelection.SelectionMode.Annotate
     signal dismiss()
 
     // Styles
@@ -257,25 +258,7 @@ PanelWindow {
         }
     }
 
-    // Execution after selection
-    function snip() {
-        // Validity check
-        if (root.regionWidth <= 0 || root.regionHeight <= 0) {
-            console.warn("[Region Selector] Invalid region size, skipping snip.");
-            root.dismiss();
-        }
-
-        // Clamp region to screen bounds
-        root.regionX = Math.max(0, Math.min(root.regionX, root.screen.width - root.regionWidth));
-        root.regionY = Math.max(0, Math.min(root.regionY, root.screen.height - root.regionHeight));
-        root.regionWidth = Math.max(0, Math.min(root.regionWidth, root.screen.width - root.regionX));
-        root.regionHeight = Math.max(0, Math.min(root.regionHeight, root.screen.height - root.regionY));
-
-        // Adjust action
-        if (root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit) {
-            root.action = root.mouseButton === Qt.RightButton ? RegionSelection.SnipAction.Edit : RegionSelection.SnipAction.Copy;
-        }
-        
+    function runSnipCommand(imagePath) {
         const screenshotDir = Config.options.screenSnip.savePath !== "" ? //
             Config.options.screenSnip.savePath : "";
         var screenshotAction = root.getScreenshotAction();
@@ -284,7 +267,7 @@ PanelWindow {
             root.regionY * root.monitorScale, //
             root.regionWidth * root.monitorScale,// 
             root.regionHeight * root.monitorScale, //
-            root.screenshotPath, //
+            imagePath, //
             screenshotAction, //
             screenshotDir
         )
@@ -297,6 +280,43 @@ PanelWindow {
         }
     }
 
+    // Execution after selection
+    function snip() {
+        // Validity check
+        if (root.regionWidth <= 0 || root.regionHeight <= 0) {
+            console.warn("[Region Selector] Invalid region size, skipping snip.");
+            root.dismiss();
+            return;
+        }
+
+        // Clamp region to screen bounds
+        root.regionX = Math.max(0, Math.min(root.regionX, root.screen.width - root.regionWidth));
+        root.regionY = Math.max(0, Math.min(root.regionY, root.screen.height - root.regionHeight));
+        root.regionWidth = Math.max(0, Math.min(root.regionWidth, root.screen.width - root.regionX));
+        root.regionHeight = Math.max(0, Math.min(root.regionHeight, root.screen.height - root.regionY));
+
+        // Adjust action
+        if (root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit) {
+            root.action = root.mouseButton === Qt.RightButton ? RegionSelection.SnipAction.Edit : RegionSelection.SnipAction.Copy;
+        }
+
+        // If user drew annotations, composite frozen screen + strokes before cropping
+        if (annotationLayer.hasStrokes && !root.isRecording) {
+            const annotatedPath = `${root.screenshotPath}-annotated.png`;
+            const targetSize = Qt.size(
+                Math.round(root.screen.width * root.monitorScale),
+                Math.round(root.screen.height * root.monitorScale)
+            );
+            const ok = captureComposite.grabToImage(result => {
+                result.saveToFile(annotatedPath);
+                root.runSnipCommand(annotatedPath);
+            }, targetSize);
+            if (ok) return;
+        }
+
+        root.runSnipCommand(root.screenshotPath);
+    }
+
     // Only clickable in Selection phase
     mask: Region {
         item: switch(root.phase) {
@@ -305,17 +325,73 @@ PanelWindow {
         }
     }
 
-    ScreencopyView { // For freezing
+    Item {
+        id: captureComposite
         anchors.fill: parent
-        live: false
-        captureSource: root.screen
         visible: root.phase === RegionSelection.Phase.Select
 
-        focus: root.visible
-        Keys.onPressed: (event) => { // Esc to close
-            if (event.key === Qt.Key_Escape) {
-                root.dismiss();
-            }
+        ScreencopyView { // For freezing
+            anchors.fill: parent
+            live: false
+            captureSource: root.screen
+        }
+
+        Shortcut {
+            sequence: "Escape"
+            enabled: root.visible && root.phase === RegionSelection.Phase.Select
+            onActivated: root.dismiss()
+        }
+        Shortcut {
+            sequence: "D"
+            enabled: root.visible && root.phase === RegionSelection.Phase.Select
+            onActivated: root.selectionMode = root.isAnnotating
+                ? RegionSelection.SelectionMode.RectCorners
+                : RegionSelection.SelectionMode.Annotate
+        }
+        Shortcut {
+            sequence: "Ctrl+Z"
+            enabled: root.visible && root.phase === RegionSelection.Phase.Select
+            onActivated: annotationLayer.undo()
+        }
+        Shortcut {
+            sequences: ["Ctrl+Y", "Ctrl+Shift+Z"]
+            enabled: root.visible && root.phase === RegionSelection.Phase.Select
+            onActivated: annotationLayer.redo()
+        }
+        Shortcut {
+            sequence: "C"
+            enabled: root.visible && root.phase === RegionSelection.Phase.Select && root.isAnnotating
+            onActivated: annotationLayer.clearAll()
+        }
+        Shortcut {
+            sequence: "1"
+            enabled: root.visible && root.phase === RegionSelection.Phase.Select && root.isAnnotating
+            onActivated: annotationLayer.activeTool = "pen"
+        }
+        Shortcut {
+            sequence: "2"
+            enabled: root.visible && root.phase === RegionSelection.Phase.Select && root.isAnnotating
+            onActivated: annotationLayer.activeTool = "highlighter"
+        }
+        Shortcut {
+            sequence: "3"
+            enabled: root.visible && root.phase === RegionSelection.Phase.Select && root.isAnnotating
+            onActivated: annotationLayer.activeTool = "arrow"
+        }
+        Shortcut {
+            sequence: "4"
+            enabled: root.visible && root.phase === RegionSelection.Phase.Select && root.isAnnotating
+            onActivated: annotationLayer.activeTool = "circle"
+        }
+        Shortcut {
+            sequence: "5"
+            enabled: root.visible && root.phase === RegionSelection.Phase.Select && root.isAnnotating
+            onActivated: annotationLayer.activeTool = "rect"
+        }
+
+        AnnotationLayer {
+            id: annotationLayer
+            anchors.fill: parent
         }
     }
 
@@ -328,6 +404,12 @@ PanelWindow {
 
         // Controls
         onPressed: (mouse) => {
+            if (root.isAnnotating) {
+                if (mouse.button === Qt.LeftButton) {
+                    annotationLayer.handlePress(mouse);
+                }
+                return;
+            }
             root.dragStartX = mouse.x;
             root.dragStartY = mouse.y;
             root.draggingX = mouse.x;
@@ -335,7 +417,16 @@ PanelWindow {
             root.dragging = true;
             root.mouseButton = mouse.button;
         }
+        onCanceled: {
+            if (root.isAnnotating) {
+                annotationLayer.handleRelease();
+            }
+        }
         onReleased: (mouse) => {
+            if (root.isAnnotating) {
+                annotationLayer.handleRelease();
+                return;
+            }
             // Detect if it was a click -> Try to select targeted region
             if (root.draggingX === root.dragStartX && root.draggingY === root.dragStartY) {
                 if (root.targetedRegionValid()) {
@@ -358,6 +449,10 @@ PanelWindow {
             root.snip();
         }
         onPositionChanged: (mouse) => {
+            if (root.isAnnotating) {
+                annotationLayer.handleMove(mouse);
+                return;
+            }
             root.updateTargetedRegion(mouse.x, mouse.y);
             if (!root.dragging) return;
             root.draggingX = mouse.x;
@@ -398,7 +493,7 @@ PanelWindow {
         // The thing to the bottom-right with an icon
         CursorGuide {
             z: 9999
-            visible: root.phase === RegionSelection.Phase.Select
+            visible: root.phase === RegionSelection.Phase.Select && !root.isAnnotating
             x: root.dragging ? root.regionX + root.regionWidth : mouseArea.mouseX
             y: root.dragging ? root.regionY + root.regionHeight : mouseArea.mouseY
             action: root.action
@@ -409,7 +504,7 @@ PanelWindow {
         Repeater {
             model: ScriptModel {
                 values: {
-                    if (root.phase === RegionSelection.Phase.Select && root.enableWindowRegions) {
+                    if (root.phase === RegionSelection.Phase.Select && !root.isAnnotating && root.enableWindowRegions) {
                         return root.windowRegions
                     } else {
                         return []
@@ -439,7 +534,7 @@ PanelWindow {
         Repeater {
             model: ScriptModel {
                 values: {
-                    if (root.phase === RegionSelection.Phase.Select && root.enableLayerRegions) {
+                    if (root.phase === RegionSelection.Phase.Select && !root.isAnnotating && root.enableLayerRegions) {
                         return root.layerRegions
                     } else {
                         return []
@@ -468,7 +563,7 @@ PanelWindow {
         Repeater {
             model: ScriptModel {
                 values: {
-                    if (root.phase === RegionSelection.Phase.Select && root.enableContentRegions) {
+                    if (root.phase === RegionSelection.Phase.Select && !root.isAnnotating && root.enableContentRegions) {
                         return root.imageRegions
                     } else {
                         return []
@@ -493,7 +588,7 @@ PanelWindow {
         }
 
         // Controls
-        Row {
+        Column {
             id: regionSelectionControls
             z: 10
             visible: root.phase === RegionSelection.Phase.Select
@@ -517,23 +612,54 @@ PanelWindow {
             Behavior on anchors.bottomMargin {
                 animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
             }
-            spacing: 6
+            spacing: 8
 
-            OptionsToolbar {
-                Synchronizer on action {
-                    property alias source: root.action
+            AnnotationToolbar {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.isAnnotating
+                opacity: annotationLayer.isDrawing ? 0.25 : 1.0
+                activeTool: annotationLayer.activeTool
+                activeColor: annotationLayer.activeColor
+                activeWidth: annotationLayer.activeWidth
+                canUndo: annotationLayer.canUndo
+                canRedo: annotationLayer.canRedo
+
+                onSelectTool: tool => annotationLayer.activeTool = tool
+                onSelectColor: col => annotationLayer.activeColor = col
+                onCycleWidth: {
+                    if (annotationLayer.activeWidth <= 3) annotationLayer.activeWidth = 5
+                    else if (annotationLayer.activeWidth <= 6) annotationLayer.activeWidth = 9
+                    else annotationLayer.activeWidth = 3
                 }
-                Synchronizer on selectionMode {
-                    property alias source: root.selectionMode
+                onUndoClicked: annotationLayer.undo()
+                onRedoClicked: annotationLayer.redo()
+                onClearClicked: annotationLayer.clearAll()
+
+                Behavior on opacity {
+                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                 }
-                onDismiss: root.dismiss();
             }
-            ToolbarPairedFab {
-                anchors.verticalCenter: parent.verticalCenter
-                iconText: "close"
-                onClicked: root.dismiss();
-                StyledToolTip {
-                    text: Translation.tr("Close")
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 6
+
+                OptionsToolbar {
+                    Synchronizer on action {
+                        property alias source: root.action
+                    }
+                    Synchronizer on selectionMode {
+                        property alias source: root.selectionMode
+                    }
+                    onDismiss: root.dismiss();
+                }
+                ToolbarPairedFab {
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconText: "close"
+                    onClicked: root.dismiss();
+                    StyledToolTip {
+                        text: Translation.tr("Close")
+                    }
                 }
             }
         }

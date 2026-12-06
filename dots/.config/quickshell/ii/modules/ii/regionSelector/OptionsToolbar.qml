@@ -27,11 +27,20 @@ Toolbar {
         id: tabBar
         tabButtonList: [
             {"icon": "activity_zone", "name": Translation.tr("Rect")},
-            {"icon": "gesture", "name": Translation.tr("Circle")}
+            {"icon": "gesture", "name": Translation.tr("Circle")},
+            {"icon": "draw", "name": Translation.tr("Draw")}
         ]
-        currentIndex: root.selectionMode === RegionSelection.SelectionMode.RectCorners ? 0 : 1
+        currentIndex: {
+            if (root.selectionMode === RegionSelection.SelectionMode.Circle) return 1;
+            if (root.selectionMode === RegionSelection.SelectionMode.Annotate) return 2;
+            return 0;
+        }
         onCurrentIndexChanged: {
-            const newMode = currentIndex === 0 ? RegionSelection.SelectionMode.RectCorners : RegionSelection.SelectionMode.Circle;
+            const newMode = currentIndex === 0
+                ? RegionSelection.SelectionMode.RectCorners
+                : (currentIndex === 1
+                    ? RegionSelection.SelectionMode.Circle
+                    : RegionSelection.SelectionMode.Annotate);
             if (root.selectionMode !== newMode) {
                 root.selectionMode = newMode;
             }
