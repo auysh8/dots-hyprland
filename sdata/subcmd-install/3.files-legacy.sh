@@ -86,30 +86,6 @@ if [ -d "dots/.local/bin" ]; then
   done
 fi
 
-# Setup Gemini Server venv & systemd user service
-function setup_gemini_server_venv() {
-  local scripts_dir="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/scripts"
-  local venv_dir="$scripts_dir/venv"
-  local req_file="$scripts_dir/requirements.txt"
-
-  if [ -f "$req_file" ] && [ ! -d "$venv_dir" ]; then
-    echo -e "${STY_CYAN}[$0]: Setting up Python venv for Gemini Server...${STY_RST}"
-    if command -v uv >/dev/null 2>&1; then
-      try uv venv "$venv_dir" --python python3
-      try uv pip install -r "$req_file" --python "$venv_dir/bin/python"
-    else
-      try python3 -m venv "$venv_dir"
-      try "$venv_dir/bin/pip" install -r "$req_file"
-    fi
-  fi
-
-  if command -v systemctl >/dev/null 2>&1; then
-    try systemctl --user daemon-reload 2>/dev/null || true
-    try systemctl --user enable --now gemini-server.socket 2>/dev/null || true
-  fi
-}
-setup_gemini_server_venv
-
 # Setup Quickshell Download Monitor native messaging host for Firefox/Zen
 function setup_download_monitor_native_host() {
   local target_dir="$HOME/.mozilla/native-messaging-hosts"

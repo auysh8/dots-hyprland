@@ -19,19 +19,27 @@ Item {
 
     property var suggestionQuery: ""
     property var suggestionList: []
-    property bool showModelSelector: false
+    readonly property var preparedModels: Ai.modelList.map(model => ({
+        name: Fuzzy.prepare(model),
+        obj: model
+    }))
+    property bool showProviderSettings: false
+    property int providerSettingsInitialStep: 0
 
     Component.onCompleted: {
-        Ai.fetchWebModels();
+        if (!KeyringStorage.loaded) {
+            KeyringStorage.fetchKeyringData();
+        }
     }
 
     onFocusChanged: focus => {
-        if (focus) {
+        if (focus && !(root.showProviderSettings || Ai.needsSetup)) {
             root.inputField.forceActiveFocus();
         }
     }
 
     Keys.onPressed: event => {
+        if (root.showProviderSettings || Ai.needsSetup) return;
         messageInputField.forceActiveFocus();
         if (event.modifiers === Qt.NoModifier) {
             if (event.key === Qt.Key_PageUp) {
@@ -311,6 +319,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             margins: root.padding
         }
         spacing: root.padding
+        visible: !(root.showProviderSettings || Ai.needsSetup)
 
         Item {
             // Messages
@@ -342,9 +351,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     top: parent.top
                     topMargin: 4
                 }
-                implicitWidth: statusRowLayout.implicitWidth + 10 * 2
-                implicitHeight: Math.max(statusRowLayout.implicitHeight, 38)
-                radius: Appearance.rounding.normal - root.padding
+                implicitWidth: statusRowLayout.implicitWidth + 14 * 2
+                implicitHeight: Math.max(statusRowLayout.implicitHeight, 32)
+                radius: Appearance.rounding.full
                 color: messageListView.atYBeginning ? Appearance.colors.colLayer2 : Appearance.colors.colLayer2Base
                 Behavior on color {
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -357,11 +366,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     StatusItem {
                         icon: Ai.currentModelHasApiKey ? "key" : "key_off"
                         statusText: ""
-                        description: Ai.currentModelHasApiKey ? Translation.tr("API key is set\nClick to change") : Translation.tr("No API key\nClick to set")
+                        description: Ai.currentModelHasApiKey ? Translation.tr("API key is set\nClick to manage provider") : Translation.tr("No API key\nClick to configure provider")
                         onClicked: {
-                            root.inputField.text = "/key "
-                            root.inputField.cursorPosition = root.inputField.text.length
-                            root.inputField.forceActiveFocus()
+                            root.showProviderSettings = true;
                         }
                     }
                     StatusSeparator {}
@@ -435,10 +442,11 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
             PagePlaceholder {
                 z: 2
-                shown: Ai.messageIDs.length === 0
+                shown: Ai.messageIDs.length === 0 && !Ai.needsSetup
                 icon: "neurology"
-                title: Translation.tr("Large language models")
-                description: Translation.tr("Type /key to get started with online models\nCtrl+O to expand sidebar\nCtrl+P to pin sidebar\nCtrl+D to detach sidebar")
+                title: Translation.tr("Ask anything")
+                description: Translation.tr("Type / for commands · Click the model pill to switch\nCtrl+O expand · Ctrl+P pin · Ctrl+D detach")
+                descriptionHorizontalAlignment: Text.AlignHCenter
                 shape: MaterialShape.Shape.PixelCircle
             }
 
@@ -511,11 +519,11 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
         Rectangle { // Input area
             id: inputWrapper
-            property real spacing: 5
+            property real spacing: 4
             Layout.fillWidth: true
-            radius: Appearance.rounding.normal - root.padding
+            radius: Appearance.rounding.normal
             color: Appearance.colors.colLayer2
-            implicitHeight: Math.max(inputFieldRowLayout.implicitHeight + inputFieldRowLayout.anchors.topMargin + commandButtonsRow.implicitHeight + commandButtonsRow.anchors.bottomMargin + spacing, 45) + (attachedFileIndicator.implicitHeight + spacing + attachedFileIndicator.anchors.topMargin)
+            implicitHeight: Math.max(inputFieldRowLayout.implicitHeight + commandButtonsRow.implicitHeight + commandButtonsRow.anchors.bottomMargin + spacing + 6, 48) + (attachedFileIndicator.visible ? (attachedFileIndicator.implicitHeight + spacing + attachedFileIndicator.anchors.topMargin) : 0)
             clip: true
 
             Behavior on implicitHeight {
@@ -569,12 +577,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 return;
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}model`)) {
                                 root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
-                                const modelResults = Fuzzy.go(root.suggestionQuery, Ai.modelList.map(model => {
-                                    return {
-                                        name: Fuzzy.prepare(model),
-                                        obj: model
-                                    };
-                                }), {
+                                const modelResults = Fuzzy.go(root.suggestionQuery, root.preparedModels, {
                                     all: true,
                                     key: "name"
                                 });
@@ -735,34 +738,6 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     }
                 }
 
-                RippleButton { // Send button
-                    id: sendButton
-                    Layout.alignment: Qt.AlignBottom
-                    Layout.rightMargin: 5
-                    implicitWidth: 40
-                    implicitHeight: 40
-                    buttonRadius: Appearance.rounding.small
-                    enabled: messageInputField.text.length > 0
-                    toggled: enabled
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: sendButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: {
-                            const inputText = messageInputField.text;
-                            root.handleInput(inputText);
-                            messageInputField.clear();
-                        }
-                    }
-
-                    contentItem: MaterialSymbol {
-                        anchors.centerIn: parent
-                        horizontalAlignment: Text.AlignHCenter
-                        iconSize: 22
-                        color: sendButton.enabled ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer2Disabled
-                        text: "arrow_upward"
-                    }
-                }
             }
 
             RowLayout { // Controls
@@ -770,69 +745,113 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 5
-                anchors.leftMargin: 10
-                anchors.rightMargin: 5
+                anchors.bottomMargin: 6
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
                 spacing: 4
-
-                property var commandsShown: [
-                    {
-                        name: "",
-                        sendDirectly: false,
-                        dontAddSpace: true
-                    },
-                    {
-                        name: "clear",
-                        sendDirectly: true
-                    },
-                ]
 
                 ApiInputBoxIndicator {
                     // Model indicator
+                    Layout.maximumWidth: 165
                     icon: "api"
-                    text: Ai.getModel().name
-                    tooltipText: Translation.tr("Current model: %1\nClick to switch model, or set with %2model MODEL").arg(Ai.getModel().name).arg(root.commandPrefix)
+                    trailingIcon: "expand_more"
+                    text: Ai.getModel()?.name ?? ""
+                    tooltipText: Translation.tr("Current model: %1\nClick to switch model, or set with %2model MODEL").arg(Ai.getModel()?.name ?? "").arg(root.commandPrefix)
                     clickable: true
+                    showBackground: true
                     onClicked: {
-                        Ai.fetchWebModels();
-                        root.showModelSelector = true;
+                        root.providerSettingsInitialStep = 2;
+                        root.showProviderSettings = true;
                     }
                 }
 
                 ApiInputBoxIndicator {
                     // Tool indicator
+                    readonly property bool toolsSupported: Ai.getModel()?.supportsTools !== false
+                    Layout.maximumWidth: 105
                     icon: "service_toolbox"
-                    text: Ai.currentTool.charAt(0).toUpperCase() + Ai.currentTool.slice(1)
-                    tooltipText: Translation.tr("Current tool: %1\nSet it with %2tool TOOL").arg(Ai.currentTool).arg(root.commandPrefix)
+                    text: toolsSupported
+                        ? (Ai.currentTool.charAt(0).toUpperCase() + Ai.currentTool.slice(1))
+                        : Translation.tr("No tools")
+                    tooltipText: !toolsSupported
+                        ? Translation.tr("This model does not support tool calls.\nPick a different model to use functions.")
+                        : (Ai.availableTools.length > 1
+                            ? Translation.tr("Current tool: %1\nClick to switch, or set with %2tool TOOL").arg(Ai.currentTool).arg(root.commandPrefix)
+                            : Translation.tr("Current tool: %1\nSet it with %2tool TOOL").arg(Ai.currentTool).arg(root.commandPrefix))
+                    clickable: toolsSupported && Ai.availableTools.length > 1
+                    showBackground: true
+                    onClicked: {
+                        if (toolsSupported && Ai.availableTools.length > 1) {
+                            const idx = Ai.availableTools.indexOf(Ai.currentTool);
+                            const nextTool = Ai.availableTools[(idx + 1) % Ai.availableTools.length];
+                            Ai.setTool(nextTool);
+                        }
+                    }
                 }
 
                 Item {
                     Layout.fillWidth: true
                 }
 
-                ButtonGroup {
-                    // Command buttons
-                    padding: 0
+                ToolbarButton { // Slash commands shortcut
+                    id: slashCommandButton
+                    implicitWidth: 28
+                    implicitHeight: 30
+                    buttonText: root.commandPrefix
+                    onClicked: {
+                        messageInputField.text = root.commandPrefix;
+                        messageInputField.cursorPosition = messageInputField.text.length;
+                        messageInputField.forceActiveFocus();
+                    }
+                    StyledToolTip {
+                        text: Translation.tr("Commands (%1)").arg(root.commandPrefix)
+                    }
+                }
 
-                    Repeater {
-                        // Command buttons
-                        model: commandButtonsRow.commandsShown
-                        delegate: ApiCommandButton {
-                            property string commandRepresentation: `${root.commandPrefix}${modelData.name}`
-                            buttonText: commandRepresentation
-                            downAction: () => {
-                                if (modelData.sendDirectly) {
-                                    root.handleInput(commandRepresentation);
-                                } else {
-                                    messageInputField.text = commandRepresentation + (modelData.dontAddSpace ? "" : " ");
-                                    messageInputField.cursorPosition = messageInputField.text.length;
-                                    messageInputField.forceActiveFocus();
-                                }
-                                if (modelData.name === "clear") {
-                                    messageInputField.text = "";
-                                }
-                            }
-                        }
+                IconToolbarButton { // Clear conversation
+                    id: clearChatButton
+                    implicitWidth: 30
+                    implicitHeight: 30
+                    text: "delete_sweep"
+                    enabled: Ai.messageIDs.length > 0
+                    opacity: enabled ? 1 : 0.4
+                    onClicked: {
+                        root.handleInput(`${root.commandPrefix}clear`);
+                        messageInputField.text = "";
+                    }
+                    StyledToolTip {
+                        text: Translation.tr("Clear chat (%1clear)").arg(root.commandPrefix)
+                    }
+                }
+
+                IconToolbarButton { // Provider & API settings button
+                    id: providerSettingsButton
+                    implicitWidth: 30
+                    implicitHeight: 30
+                    text: "settings"
+                    onClicked: {
+                        root.providerSettingsInitialStep = 0;
+                        root.showProviderSettings = true;
+                    }
+                    StyledToolTip {
+                        text: Translation.tr("AI Provider & API Key Settings")
+                    }
+                }
+
+                IconToolbarButton { // Send button
+                    id: sendButton
+                    implicitWidth: 34
+                    implicitHeight: 34
+                    text: "arrow_upward"
+                    enabled: messageInputField.text.length > 0
+                    toggled: enabled
+                    colBackgroundToggled: Appearance.m3colors.m3primary
+                    colBackgroundToggledHover: Appearance.colors.colPrimaryHover ?? Appearance.m3colors.m3primary
+                    colText: enabled ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer2Disabled
+                    onClicked: {
+                        const inputText = messageInputField.text;
+                        root.handleInput(inputText);
+                        messageInputField.clear();
                     }
                 }
             }
@@ -841,28 +860,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
     Loader {
         anchors.fill: parent
-        active: root.showModelSelector
-        visible: root.showModelSelector
-        z: 9999
-        sourceComponent: SelectionDialog {
-            id: modelSelectorDialog
-            titleText: Translation.tr("Select AI Model")
-            items: Ai.modelList.map(id => {
-                const m = Ai.models[id];
-                return m ? m.name : id;
-            })
-            defaultChoice: Ai.getModel().name
-            onCanceled: () => {
-                root.showModelSelector = false;
-            }
-            onSelected: (result) => {
-                root.showModelSelector = false;
-                if (!result || result.length === 0) return;
-                const chosenIndex = items.indexOf(result);
-                if (chosenIndex !== -1) {
-                    Ai.setModel(Ai.modelList[chosenIndex]);
-                }
-            }
+        anchors.margins: 4
+        active: root.showProviderSettings || Ai.needsSetup
+        visible: active
+        z: 10000
+        sourceComponent: AiProviderSetup {
+            isOverlay: !Ai.needsSetup
+            initialStep: Ai.needsSetup ? 0 : root.providerSettingsInitialStep
+            onCloseRequested: root.showProviderSettings = false
         }
     }
 }

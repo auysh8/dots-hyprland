@@ -18,11 +18,9 @@ import qs.services.ai
 Singleton {
     id: root
 
-    // Gemini server is managed by systemd user service: gemini-server.service
     property Component aiMessageComponent: AiMessageData {}
     property Component aiModelComponent: AiModel {}
     property Component geminiApiStrategy: GeminiApiStrategy {}
-    property Component geminiWebApiStrategy: GeminiWebApiStrategy {}
     property Component openaiApiStrategy: OpenAiApiStrategy {}
     property Component mistralApiStrategy: MistralApiStrategy {}
     readonly property string interfaceRole: "interface"
@@ -236,11 +234,6 @@ Singleton {
             ],
             "search": [],
             "none": [],
-        },
-        "gemini_web": {
-            "functions": [],
-            "search": [],
-            "none": []
         }
     }
     property list<var> availableTools: Object.keys(root.tools[models[currentModelId]?.api_format] ?? {})
@@ -263,17 +256,6 @@ Singleton {
     // - api_format: The API format of the model. Can be "openai" or "gemini". Default is "openai".
     // - extraParams: Extra parameters to be passed to the model. This is a JSON object.
     property var models: Config.options.policies.ai === 2 ? {} : {
-        "gemini-web": aiModelComponent.createObject(this, {
-            "name": "Gemini Web Default",
-            "icon": "google-gemini-symbolic",
-            "description": Translation.tr("Local | Cookie-backed Gemini web integration\nUses the same local Gemini server as the overlay and lets Gemini choose the default web model. No API key required."),
-            "homepage": "https://gemini.google.com",
-            "endpoint": "http://127.0.0.1:8765/chat",
-            "model": "unspecified",
-            "requires_key": false,
-            "api_format": "gemini_web",
-            "supportsTools": false,
-        }),
         "gemini-2.5-flash": aiModelComponent.createObject(this, {
             "name": "Gemini 2.5 Flash",
             "icon": "google-gemini-symbolic",
@@ -326,19 +308,45 @@ Singleton {
             "key_get_description": Translation.tr("**Pricing**: Low/Usage-based. Data use policy varies depending on your OpenRouter account settings.\n\n**Instructions**: Log into OpenRouter account, go to Keys on the topright menu, click Create API Key"),
         }),
         "openrouter-deepseek-free": aiModelComponent.createObject(this, {
-            "name": "DeepSeek v1t2 (Free)",
+            "name": "DeepSeek R1T2 Chimera (Free)",
             "icon": "deepseek-symbolic",
             "description": Translation.tr("Online via %1 | %2's model").arg("OpenRouter").arg("DeepSeek"),
             "homepage": "https://openrouter.ai/tngtech/deepseek-r1t2-chimera:free",
             "endpoint": "https://openrouter.ai/api/v1/chat/completions",
             "model": "tngtech/deepseek-r1t2-chimera:free",
             "requires_key": true,
+            "key_id": "openrouter",
+            "key_get_link": "https://openrouter.ai/settings/keys",
             "key_get_description": Translation.tr("**Pricing**: free.\n\n**Instructions**: Log into OpenRouter account, go to Keys on the topright menu, click Create API Key"),
             "supportsTools": false,
         }),
+        "openrouter-llama-4-maverick-free": aiModelComponent.createObject(this, {
+            "name": "Llama 4 Maverick (Free)",
+            "icon": "openrouter-symbolic",
+            "description": Translation.tr("Online via %1 | %2's model").arg("OpenRouter").arg("Meta"),
+            "homepage": "https://openrouter.ai/meta-llama/llama-4-maverick:free",
+            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+            "model": "meta-llama/llama-4-maverick:free",
+            "requires_key": true,
+            "key_id": "openrouter",
+            "key_get_link": "https://openrouter.ai/settings/keys",
+            "key_get_description": Translation.tr("**Pricing**: free.\n\n**Instructions**: Log into OpenRouter account, go to Keys on the topright menu, click Create API Key"),
+        }),
+        "openrouter-qwen3-235b-free": aiModelComponent.createObject(this, {
+            "name": "Qwen3 235B (Free)",
+            "icon": "openrouter-symbolic",
+            "description": Translation.tr("Online via %1 | %2's model").arg("OpenRouter").arg("Qwen"),
+            "homepage": "https://openrouter.ai/qwen/qwen3-235b-a22b:free",
+            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+            "model": "qwen/qwen3-235b-a22b:free",
+            "requires_key": true,
+            "key_id": "openrouter",
+            "key_get_link": "https://openrouter.ai/settings/keys",
+            "key_get_description": Translation.tr("**Pricing**: free.\n\n**Instructions**: Log into OpenRouter account, go to Keys on the topright menu, click Create API Key"),
+        }),
         "arcee-ai-trinity-large-preview-free": aiModelComponent.createObject(this, {
             "name": "Trinity Large Preview (Free)",
-            "icon": "openrouter-symbolic", 
+            "icon": "openrouter-symbolic",
             "description": Translation.tr("Online via %1 | %2's model").arg("OpenRouter").arg("Arcee AI"),
             "homepage": "https://openrouter.ai/arcee-ai/trinity-large-preview:free",
             "endpoint": "https://openrouter.ai/api/v1/chat/completions",
@@ -349,14 +357,537 @@ Singleton {
             "key_get_description": Translation.tr("**Pricing**: free.\n\n**Instructions**: Log into OpenRouter account, go to Keys on the topright menu, click Create API Key"),
             "supportsTools": false,
         }),
+        "groq-llama-3.3-70b": aiModelComponent.createObject(this, {
+            "name": "Llama 3.3 70B (Groq)",
+            "icon": "spark-symbolic",
+            "description": Translation.tr("Online via %1 | Ultra-fast inference for Llama 3.3 70B").arg("Groq"),
+            "homepage": "https://console.groq.com",
+            "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+            "model": "llama-3.3-70b-versatile",
+            "requires_key": true,
+            "key_id": "groq",
+            "key_get_link": "https://console.groq.com/keys",
+            "key_get_description": Translation.tr("**Pricing**: generous free tier.\n\n**Instructions**: Log into Groq Console, go to API Keys, click Create API Key"),
+        }),
+        "groq-qwen-qwq-32b": aiModelComponent.createObject(this, {
+            "name": "Qwen QwQ 32B (Groq)",
+            "icon": "spark-symbolic",
+            "description": Translation.tr("Online via %1 | Fast reasoning model").arg("Groq"),
+            "homepage": "https://console.groq.com",
+            "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+            "model": "qwen-qwq-32b",
+            "requires_key": true,
+            "key_id": "groq",
+            "key_get_link": "https://console.groq.com/keys",
+            "key_get_description": Translation.tr("**Pricing**: generous free tier.\n\n**Instructions**: Log into Groq Console, go to API Keys, click Create API Key"),
+        }),
+        "cerebras-llama-3.3-70b": aiModelComponent.createObject(this, {
+            "name": "Llama 3.3 70B (Cerebras)",
+            "icon": "spark-symbolic",
+            "description": Translation.tr("Online via %1 | Ultra-fast wafer-scale inference").arg("Cerebras"),
+            "homepage": "https://cloud.cerebras.ai",
+            "endpoint": "https://api.cerebras.ai/v1/chat/completions",
+            "model": "llama-3.3-70b",
+            "requires_key": true,
+            "key_id": "cerebras",
+            "key_get_link": "https://cloud.cerebras.ai/",
+            "key_get_description": Translation.tr("**Pricing**: free tier available.\n\n**Instructions**: Log into Cerebras Cloud and generate an API key"),
+        }),
+        "github-gpt-4o": aiModelComponent.createObject(this, {
+            "name": "GPT-4o (GitHub Models)",
+            "icon": "github-symbolic",
+            "description": Translation.tr("Online via %1 | OpenAI's GPT-4o through GitHub Models").arg("GitHub"),
+            "homepage": "https://github.com/marketplace/models",
+            "endpoint": "https://models.inference.ai.azure.com/chat/completions",
+            "model": "gpt-4o",
+            "requires_key": true,
+            "key_id": "github",
+            "key_get_link": "https://github.com/settings/tokens",
+            "key_get_description": Translation.tr("**Pricing**: free rate-limited tier with a GitHub account.\n\n**Instructions**: Create a Personal Access Token (PAT) with `models:read` permission"),
+        }),
+        "deepseek-chat": aiModelComponent.createObject(this, {
+            "name": "DeepSeek Chat (Direct)",
+            "icon": "deepseek-symbolic",
+            "description": Translation.tr("Online | DeepSeek's direct API"),
+            "homepage": "https://platform.deepseek.com",
+            "endpoint": "https://api.deepseek.com/chat/completions",
+            "model": "deepseek-chat",
+            "requires_key": true,
+            "key_id": "deepseek",
+            "key_get_link": "https://platform.deepseek.com/api_keys",
+            "key_get_description": Translation.tr("**Pricing**: Low/Usage-based.\n\n**Instructions**: Log into DeepSeek Platform, go to API keys, click Create new API key"),
+        }),
+        "deepseek-reasoner": aiModelComponent.createObject(this, {
+            "name": "DeepSeek Reasoner (Direct)",
+            "icon": "deepseek-symbolic",
+            "description": Translation.tr("Online | DeepSeek's reasoning model via direct API"),
+            "homepage": "https://platform.deepseek.com",
+            "endpoint": "https://api.deepseek.com/chat/completions",
+            "model": "deepseek-reasoner",
+            "requires_key": true,
+            "key_id": "deepseek",
+            "key_get_link": "https://platform.deepseek.com/api_keys",
+            "key_get_description": Translation.tr("**Pricing**: Low/Usage-based.\n\n**Instructions**: Log into DeepSeek Platform, go to API keys, click Create new API key"),
+        }),
+        "openai-gpt-4o-mini": aiModelComponent.createObject(this, {
+            "name": "GPT-4o mini (OpenAI)",
+            "icon": "openai-symbolic",
+            "description": Translation.tr("Online | OpenAI's fast, affordable model"),
+            "homepage": "https://platform.openai.com",
+            "endpoint": "https://api.openai.com/v1/chat/completions",
+            "model": "gpt-4o-mini",
+            "requires_key": true,
+            "key_id": "openai",
+            "key_get_link": "https://platform.openai.com/api-keys",
+            "key_get_description": Translation.tr("**Pricing**: Usage-based.\n\n**Instructions**: Log into OpenAI Platform, go to API keys, click Create new secret key"),
+        }),
     }
     property var modelList: Object.keys(root.models)
     property var currentModelId: (Persistent.states?.ai?.model && (Persistent.states.ai.model in root.models)) ? Persistent.states.ai.model : modelList[0]
 
+    // Provider catalog for interactive onboarding & dynamic model fetching
+    readonly property var providerOrder: ["openrouter", "gemini", "groq", "cerebras", "mistral", "deepseek", "openai", "ollama"]
+    readonly property var providers: ({
+        "openrouter": {
+            id: "openrouter",
+            name: "OpenRouter",
+            icon: "openrouter-symbolic",
+            description: Translation.tr("Access many free & paid models with one key"),
+            endpoint: "https://openrouter.ai/api/v1/chat/completions",
+            modelsEndpoint: "https://openrouter.ai/api/v1/models",
+            homepage: "https://openrouter.ai",
+            key_id: "openrouter",
+            key_get_link: "https://openrouter.ai/settings/keys",
+            api_format: "openai",
+            requires_key: true
+        },
+        "gemini": {
+            id: "gemini",
+            name: "Google Gemini",
+            icon: "google-gemini-symbolic",
+            description: Translation.tr("Google AI Studio (free tier available)"),
+            endpoint: "https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent",
+            modelsEndpoint: "https://generativelanguage.googleapis.com/v1beta/models",
+            homepage: "https://aistudio.google.com",
+            key_id: "gemini",
+            key_get_link: "https://aistudio.google.com/app/apikey",
+            api_format: "gemini",
+            requires_key: true
+        },
+        "groq": {
+            id: "groq",
+            name: "Groq",
+            icon: "spark-symbolic",
+            description: Translation.tr("Ultra-fast Llama, Qwen & reasoning models (free tier)"),
+            endpoint: "https://api.groq.com/openai/v1/chat/completions",
+            modelsEndpoint: "https://api.groq.com/openai/v1/models",
+            homepage: "https://console.groq.com",
+            key_id: "groq",
+            key_get_link: "https://console.groq.com/keys",
+            api_format: "openai",
+            requires_key: true
+        },
+        "cerebras": {
+            id: "cerebras",
+            name: "Cerebras",
+            icon: "spark-symbolic",
+            description: Translation.tr("Ultra-fast wafer-scale inference (free tier)"),
+            endpoint: "https://api.cerebras.ai/v1/chat/completions",
+            modelsEndpoint: "https://api.cerebras.ai/v1/models",
+            homepage: "https://cloud.cerebras.ai",
+            key_id: "cerebras",
+            key_get_link: "https://cloud.cerebras.ai/",
+            api_format: "openai",
+            requires_key: true
+        },
+        "mistral": {
+            id: "mistral",
+            name: "Mistral",
+            icon: "mistral-symbolic",
+            description: Translation.tr("Mistral AI official API"),
+            endpoint: "https://api.mistral.ai/v1/chat/completions",
+            modelsEndpoint: "https://api.mistral.ai/v1/models",
+            homepage: "https://console.mistral.ai",
+            key_id: "mistral",
+            key_get_link: "https://console.mistral.ai/api-keys",
+            api_format: "mistral",
+            requires_key: true
+        },
+        "deepseek": {
+            id: "deepseek",
+            name: "DeepSeek",
+            icon: "deepseek-symbolic",
+            description: Translation.tr("DeepSeek official API"),
+            endpoint: "https://api.deepseek.com/chat/completions",
+            modelsEndpoint: "https://api.deepseek.com/models",
+            homepage: "https://platform.deepseek.com",
+            key_id: "deepseek",
+            key_get_link: "https://platform.deepseek.com/api_keys",
+            api_format: "openai",
+            requires_key: true
+        },
+        "openai": {
+            id: "openai",
+            name: "OpenAI",
+            icon: "openai-symbolic",
+            description: Translation.tr("OpenAI official API"),
+            endpoint: "https://api.openai.com/v1/chat/completions",
+            modelsEndpoint: "https://api.openai.com/v1/models",
+            homepage: "https://platform.openai.com",
+            key_id: "openai",
+            key_get_link: "https://platform.openai.com/api-keys",
+            api_format: "openai",
+            requires_key: true
+        },
+        "ollama": {
+            id: "ollama",
+            name: "Ollama (Local)",
+            icon: "ollama-symbolic",
+            description: Translation.tr("Local models running on this machine, no API key needed"),
+            endpoint: "http://localhost:11434/v1/chat/completions",
+            modelsEndpoint: "",
+            homepage: "https://ollama.com",
+            key_id: "",
+            key_get_link: "",
+            api_format: "openai",
+            requires_key: false
+        }
+    })
+
+    property string currentProviderId: Persistent.states?.ai?.provider ?? ""
+    property bool fetchingProviderModels: false
+    property string providerFetchError: ""
+    property var fetchedProviderModels: []
+
+    readonly property bool needsSetup: {
+        if (!currentProviderId || !(currentProviderId in providers)) return true;
+        const p = providers[currentProviderId];
+        if (!p.requires_key) return false;
+        if (!apiKeysLoaded) return false;
+        return !hasApiKeyForProvider(currentProviderId);
+    }
+
+    function hasApiKeyForProvider(providerId) {
+        const p = providers[providerId];
+        if (!p || !p.requires_key) return true;
+        const k = apiKeys[p.key_id];
+        return !!(k && k.trim().length > 0);
+    }
+
+    function setProviderApiKey(providerId, key) {
+        const p = providers[providerId];
+        if (!p || !p.requires_key) return;
+        KeyringStorage.setNestedField(["apiKeys", p.key_id], key.trim());
+    }
+
+    function selectProvider(providerId) {
+        if (!(providerId in providers)) return;
+        Persistent.states.ai.provider = providerId;
+        root.currentProviderId = providerId;
+        fetchProviderModels(providerId);
+    }
+
+    property bool openRouterIsFreeTier: false
+    property var modelAccessCache: ({})
+
+    function setModelAccess(modelId, status, message) {
+        let next = Object.assign({}, root.modelAccessCache);
+        next[modelId] = { status: status, message: message ?? "" };
+        root.modelAccessCache = next;
+    }
+
+    /**
+     * Lightweight health check: sends a 1-token chat request to see whether this
+     * model is actually usable with the stored API key.
+     * Calls callback(allowed, message).
+     */
+    function verifyModelAccess(modelId, callback) {
+        const model = root.models[modelId];
+        if (!model) {
+            if (callback) callback(false, Translation.tr("Unknown model"));
+            return;
+        }
+
+        const cached = root.modelAccessCache[modelId];
+        if (cached) {
+            if (callback) callback(cached.status !== "denied", cached.message);
+            return;
+        }
+
+        if (!model.requires_key) {
+            root.setModelAccess(modelId, "ok", "");
+            if (callback) callback(true, "");
+            return;
+        }
+
+        const key = (root.apiKeys[model.key_id] ?? "").trim();
+        if (key.length === 0) {
+            if (callback) callback(false, Translation.tr("No API key set for this provider"));
+            return;
+        }
+
+        var xhr = new XMLHttpRequest();
+        let url = model.endpoint;
+        let body = "";
+        if (model.api_format === "gemini") {
+            const rawModel = (model.model ?? "").replace(/^models\//, "");
+            url = `https://generativelanguage.googleapis.com/v1beta/models/${rawModel}:generateContent?key=${encodeURIComponent(key)}`;
+            body = JSON.stringify({
+                contents: [{ parts: [{ text: "hi" }] }],
+                generationConfig: { maxOutputTokens: 1 }
+            });
+            xhr.open("POST", url, true);
+            xhr.setRequestHeader("Content-Type", "application/json");
+        } else {
+            body = JSON.stringify({
+                model: model.model,
+                messages: [{ role: "user", content: "hi" }],
+                max_tokens: 1,
+                stream: false
+            });
+            xhr.open("POST", url, true);
+            xhr.setRequestHeader("Content-Type", "application/json");
+            xhr.setRequestHeader("Authorization", `Bearer ${key}`);
+        }
+
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return;
+
+            if (xhr.status >= 200 && xhr.status < 300) {
+                root.setModelAccess(modelId, "ok", "");
+                if (callback) callback(true, "");
+                return;
+            }
+
+            let detail = Translation.tr("HTTP %1").arg(xhr.status);
+            try {
+                const json = JSON.parse(xhr.responseText);
+                detail = json.message || json.error?.message || json.detail || detail;
+                if (json.error?.metadata?.raw) {
+                    try {
+                        detail = JSON.parse(json.error.metadata.raw).error?.message || detail;
+                    } catch (e) {}
+                }
+            } catch (e) {}
+
+            // Temporary problems (rate limits, server errors) shouldn't block selection
+            const denied = xhr.status === 401 || xhr.status === 402 || xhr.status === 403 || xhr.status === 404;
+            root.setModelAccess(modelId, denied ? "denied" : "limited", detail);
+            if (callback) callback(!denied, detail);
+        };
+        xhr.send(body);
+    }
+
+    function fetchProviderModels(providerId, onDone) {
+        const p = providers[providerId];
+        if (!p) return;
+
+        root.providerFetchError = "";
+
+        if (providerId === "ollama") {
+            root.fetchingProviderModels = false;
+            getOllamaModels.running = true;
+            if (onDone) onDone(true, []);
+            return;
+        }
+
+        const key = (apiKeys[p.key_id] ?? "").trim();
+        if (p.requires_key && key.length === 0) {
+            root.providerFetchError = Translation.tr("Please enter an API key for %1").arg(p.name);
+            if (onDone) onDone(false, []);
+            return;
+        }
+
+        root.fetchingProviderModels = true;
+
+        if (providerId === "openrouter") {
+            var authXhr = new XMLHttpRequest();
+            authXhr.open("GET", "https://openrouter.ai/api/v1/auth/key", true);
+            authXhr.setRequestHeader("Authorization", `Bearer ${key}`);
+            authXhr.onreadystatechange = function() {
+                if (authXhr.readyState !== XMLHttpRequest.DONE) return;
+                if (authXhr.status === 401 || authXhr.status === 403) {
+                    root.fetchingProviderModels = false;
+                    root.providerFetchError = Translation.tr("Invalid OpenRouter API key (HTTP %1)").arg(authXhr.status);
+                    if (onDone) onDone(false, []);
+                    return;
+                }
+                if (authXhr.status >= 200 && authXhr.status < 300) {
+                    try {
+                        const authJson = JSON.parse(authXhr.responseText);
+                        root.openRouterIsFreeTier = Boolean(authJson.data?.is_free_tier);
+                    } catch (e) {
+                        root.openRouterIsFreeTier = false;
+                    }
+                }
+                root._fetchProviderModelsList(providerId, p, key, onDone);
+            };
+            authXhr.send();
+        } else {
+            root._fetchProviderModelsList(providerId, p, key, onDone);
+        }
+    }
+
+    function _fetchProviderModelsList(providerId, p, key, onDone) {
+        var xhr = new XMLHttpRequest();
+        const url = providerId === "gemini"
+            ? `${p.modelsEndpoint}?key=${encodeURIComponent(key)}`
+            : p.modelsEndpoint;
+
+        xhr.open("GET", url, true);
+        if (providerId !== "gemini" && key.length > 0) {
+            xhr.setRequestHeader("Authorization", `Bearer ${key}`);
+        }
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return;
+            root.fetchingProviderModels = false;
+
+            if (xhr.status < 200 || xhr.status >= 300) {
+                root.providerFetchError = xhr.status === 401 || xhr.status === 403
+                    ? Translation.tr("Invalid API key (HTTP %1)").arg(xhr.status)
+                    : Translation.tr("Failed to fetch models (HTTP %1)").arg(xhr.status);
+                if (onDone) onDone(false, []);
+                return;
+            }
+
+            try {
+                const json = JSON.parse(xhr.responseText);
+                let parsed = [];
+
+                if (providerId === "gemini") {
+                    const list = json.models ?? [];
+                    for (let i = 0; i < list.length; i++) {
+                        const item = list[i];
+                        const methods = item.supportedGenerationMethods ?? [];
+                        if (methods.indexOf("generateContent") === -1) continue;
+                        const rawId = (item.name ?? "").replace(/^models\//, "");
+                        if (!rawId || rawId.includes("embedding")) continue;
+                        parsed.push({
+                            key: `gemini-${root.safeModelName(rawId)}`,
+                            model: rawId,
+                            name: item.displayName || rawId,
+                            description: item.description || Translation.tr("Online | Google Gemini model"),
+                            endpoint: `https://generativelanguage.googleapis.com/v1beta/models/${rawId}:streamGenerateContent`
+                        });
+                    }
+                } else {
+                    const list = json.data ?? [];
+
+                    // Some providers (notably Mistral) list every alias as a
+                    // separate model card. Group ids that reference each other
+                    // through `aliases` and keep only the first of each family.
+                    const seenFamilyIds = new Set();
+
+                    for (let i = 0; i < list.length; i++) {
+                        const item = list[i];
+                        const rawId = item.id ?? "";
+                        if (!rawId) continue;
+                        const lower = rawId.toLowerCase();
+                        if (lower.includes("embed") || lower.includes("whisper") || lower.includes("tts") || lower.includes("dall-e") || lower.includes("moderation") || lower.includes("audio") || lower.includes("realtime")) {
+                            continue;
+                        }
+                        if (item.archived === true) continue;
+                        if (item.capabilities && item.capabilities.completion_chat === false) continue;
+
+                        const aliases = Array.isArray(item.aliases) ? item.aliases : [];
+                        const family = [rawId].concat(aliases);
+                        let duplicate = false;
+                        for (let f = 0; f < family.length; f++) {
+                            if (seenFamilyIds.has(family[f])) {
+                                duplicate = true;
+                                break;
+                            }
+                        }
+                        if (duplicate) continue;
+                        for (let f = 0; f < family.length; f++) {
+                            seenFamilyIds.add(family[f]);
+                        }
+
+                        parsed.push({
+                            key: `${providerId}-${root.safeModelName(rawId)}`,
+                            model: rawId,
+                            name: item.name || rawId,
+                            description: Translation.tr("Online via %1 | %2").arg(p.name).arg(rawId),
+                            endpoint: p.endpoint,
+                            supportsTools: item.capabilities
+                                ? item.capabilities.function_calling === true
+                                : (Array.isArray(item.supported_parameters)
+                                    ? item.supported_parameters.includes("tools")
+                                    : true)
+                        });
+                    }
+                    if (providerId === "openrouter") {
+                        // Put :free models first so free-tier users see them immediately
+                        parsed.sort((a, b) => {
+                            const aFree = a.model.endsWith(":free") ? 0 : 1;
+                            const bFree = b.model.endsWith(":free") ? 0 : 1;
+                            if (aFree !== bFree) return aFree - bFree;
+                            return a.name.localeCompare(b.name);
+                        });
+                    } else {
+                        parsed.sort((a, b) => a.name.localeCompare(b.name));
+                    }
+                }
+
+                if (parsed.length === 0) {
+                    root.providerFetchError = Translation.tr("No chat models returned for this API key.");
+                    if (onDone) onDone(false, []);
+                    return;
+                }
+
+                // Replace dynamic models with the active provider's models (+ keep local ollama models)
+                let nextModels = {};
+                for (let k in root.models) {
+                    if (root.models[k] && root.models[k].endpoint === "http://localhost:11434/v1/chat/completions") {
+                        nextModels[k] = root.models[k];
+                    }
+                }
+                for (let i = 0; i < parsed.length; i++) {
+                    const m = parsed[i];
+                    nextModels[m.key] = aiModelComponent.createObject(root, {
+                        "name": m.name,
+                        "icon": p.icon,
+                        "description": m.description,
+                        "homepage": p.homepage,
+                        "endpoint": m.endpoint,
+                        "model": m.model,
+                        "requires_key": p.requires_key,
+                        "key_id": p.key_id,
+                        "key_get_link": p.key_get_link,
+                        "api_format": p.api_format,
+                        "supportsTools": m.supportsTools ?? true
+                    });
+                }
+                root.models = nextModels;
+                root.fetchedProviderModels = parsed;
+
+                // Select first model from this provider if current model isn't available
+                if (!(root.currentModelId in root.models) || root.models[root.currentModelId]?.key_id !== p.key_id) {
+                    root.setModel(parsed[0].key, false, true);
+                }
+
+                if (onDone) onDone(true, parsed);
+            } catch (e) {
+                root.providerFetchError = Translation.tr("Error parsing model list: %1").arg(e.toString());
+                if (onDone) onDone(false, []);
+            }
+        };
+        xhr.send();
+    }
+
+    Connections {
+        target: KeyringStorage
+        function onLoadedChanged() {
+            if (!KeyringStorage.loaded) return;
+            if (root.currentProviderId && root.hasApiKeyForProvider(root.currentProviderId)) {
+                root.fetchProviderModels(root.currentProviderId);
+            }
+        }
+    }
+
     property var apiStrategies: {
         "openai": openaiApiStrategy.createObject(this),
         "gemini": geminiApiStrategy.createObject(this),
-        "gemini_web": geminiWebApiStrategy.createObject(this),
         "mistral": mistralApiStrategy.createObject(this),
     }
     property ApiStrategy currentApiStrategy: apiStrategies[models[currentModelId]?.api_format || "openai"]
@@ -708,14 +1239,9 @@ Singleton {
 
             /* Create extra setup when there's an attached file */
             let scriptFileSetupContent = ""
-            if (root.pendingFilePath && root.pendingFilePath.length > 0 && model.api_format !== "gemini_web") {
+            if (root.pendingFilePath && root.pendingFilePath.length > 0) {
                 requester.message.localFilePath = root.pendingFilePath;
                 scriptFileSetupContent = requester.currentStrategy.buildScriptFileSetup(root.pendingFilePath);
-                root.pendingFilePath = ""
-            } else if (root.pendingFilePath && root.pendingFilePath.length > 0 && model.api_format === "gemini_web") {
-                // For gemini_web, file_path was already captured in data by buildRequestData above.
-                // Store it for the chat bubble and clear it here.
-                requester.message.localFilePath = root.pendingFilePath;
                 root.pendingFilePath = ""
             }
 
@@ -777,6 +1303,16 @@ Singleton {
                 requester.markDone();
             }
 
+            // Remember models that are not usable with this key so the picker can hide them
+            const responseContent = requester.message.content ?? "";
+            if (responseContent.includes("**Error**")) {
+                const lower = responseContent.toLowerCase();
+                const deniedKeywords = ["billing", "subscription", "insufficient", "credits", "payment", "no access", "does not exist", "not found", "not available"];
+                if (deniedKeywords.some(keyword => lower.includes(keyword))) {
+                    root.setModelAccess(requester.message.model, "denied", responseContent.replace("**Error**:", "").trim());
+                }
+            }
+
             // Handle error responses
             if (requester.message.content.includes("API key not valid")) {
                 root.addApiKeyAdvice(models[requester.message.model]);
@@ -830,6 +1366,7 @@ Singleton {
         if (!message.functionPending) return;
         message.functionPending = false; // User decided, no more "thinking"
         addFunctionOutputMessage(message.functionName, Translation.tr("Command rejected by user"))
+        Qt.callLater(() => requester.makeRequest());
     }
 
     function approveCommand(message: AiMessageData) {
@@ -873,22 +1410,26 @@ Singleton {
             root.currentTool = "search"
             root.postResponseHook = () => { root.currentTool = "functions" }
             addFunctionOutputMessage(name, Translation.tr("Switched to search mode. Continue with the user's request."))
-            requester.makeRequest();
+            Qt.callLater(() => requester.makeRequest());
         } else if (name === "get_shell_config") {
             const configJson = CF.ObjectUtils.toPlainObject(Config.options)
             addFunctionOutputMessage(name, JSON.stringify(configJson));
-            requester.makeRequest();
+            Qt.callLater(() => requester.makeRequest());
         } else if (name === "set_shell_config") {
             if (!args.key || !args.value) {
                 addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `key` and `value`."));
+                Qt.callLater(() => requester.makeRequest());
                 return;
             }
             const key = args.key;
             const value = args.value;
             Config.setNestedValue(key, value);
+            addFunctionOutputMessage(name, Translation.tr("Set %1 to %2").arg(key).arg(value));
+            Qt.callLater(() => requester.makeRequest());
         } else if (name === "run_shell_command") {
             if (!args.command || args.command.length === 0) {
                 addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `command`."));
+                Qt.callLater(() => requester.makeRequest());
                 return;
             }
             const contentToAppend = `\n\n**Command execution request**\n\n\`\`\`command\n${args.command}\n\`\`\``;
@@ -980,68 +1521,5 @@ Singleton {
         } finally {
             getSavedChats.running = true;
         }
-    }
-
-    Timer {
-        id: modelFetcherTimer
-        interval: 3000
-        repeat: true
-        running: false
-        triggeredOnStart: false
-        property int retries: 0
-        onTriggered: {
-            retries++;
-            if (retries > 5) {
-                running = false;
-                retries = 0;
-            } else {
-                fetchWebModels();
-            }
-        }
-    }
-
-    function fetchWebModels() {
-        var xhr = new XMLHttpRequest();
-        xhr.open("GET", "http://127.0.0.1:8765/models", true);
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState === XMLHttpRequest.DONE) {
-                if (xhr.status === 200) {
-                    modelFetcherTimer.running = false;
-                    modelFetcherTimer.retries = 0;
-                    try {
-                        var fetched = JSON.parse(xhr.responseText);
-                        if (fetched && fetched.length > 0) {
-                            for (var i = 0; i < fetched.length; i++) {
-                                var model = fetched[i];
-                                var modelKey = "gemini-web-" + model.id;
-                                if (!(modelKey in root.models)) {
-                                    root.addModel(modelKey, {
-                                        "name": "Gemini Web " + model.name,
-                                        "icon": "google-gemini-symbolic",
-                                        "description": Translation.tr("Local | Cookie-backed Gemini web integration\nModel: %1\n%2").arg(model.name).arg(model.description),
-                                        "homepage": "https://gemini.google.com",
-                                        "endpoint": "http://127.0.0.1:8765/chat",
-                                        "model": model.id,
-                                        "requires_key": false,
-                                        "api_format": "gemini_web",
-                                        "supportsTools": false
-                                    });
-                                } else if (root.models[modelKey]) {
-                                    root.models[modelKey].name = "Gemini Web " + model.name;
-                                }
-                            }
-                        }
-                    } catch (e) {
-                        console.log("[Ai] Error parsing models: ", e);
-                    }
-                } else if (xhr.status === 0 || xhr.status >= 500) {
-                    // Retry briefly if server is still spinning up via socket activation
-                    if (modelFetcherTimer.retries < 5) {
-                        modelFetcherTimer.running = true;
-                    }
-                }
-            }
-        }
-        xhr.send();
     }
 }
