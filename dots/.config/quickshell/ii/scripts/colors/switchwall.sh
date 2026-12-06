@@ -345,18 +345,18 @@ switch() {
         else
             # Ensure pre-crop cache is freshly generated if needed at full parallax scale
             if [ -n "$imgpath" ] && [ -f "$imgpath" ]; then
-                local p_zoom
-                p_zoom="$(jq -r '.background.parallax.workspaceZoom // 1.2' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "1.2")"
-                local p_ws
-                p_ws="$(jq -r '.background.parallax.enableWorkspace // true' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "true")"
-                local p_sb
-                p_sb="$(jq -r '.background.parallax.enableSidebar // true' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "true")"
+                local p_zoom="1.2" p_ws="true" p_sb="true"
+                if [ -f "$SHELL_CONFIG_FILE" ]; then
+                    read -r p_zoom p_ws p_sb <<< "$(jq -r '[(.background.parallax.workspaceZoom // 1.2), (.background.parallax.enableWorkspace // true), (.background.parallax.enableSidebar // true)] | @tsv' "$SHELL_CONFIG_FILE" 2>/dev/null)"
+                    p_zoom="${p_zoom:-1.2}"
+                    p_ws="${p_ws:-true}"
+                    p_sb="${p_sb:-true}"
+                fi
                 
                 local crop_w="$MONITOR_MAX_W"
                 local crop_h="$MONITOR_MAX_H"
                 if [ "$p_ws" = "true" ] || [ "$p_sb" = "true" ]; then
-                    crop_w=$(python3 -c "import math; print(math.ceil($MONITOR_MAX_W * max(float('$p_zoom'), 1.07)))" 2>/dev/null || echo "$MONITOR_MAX_W")
-                    crop_h=$(python3 -c "import math; print(math.ceil($MONITOR_MAX_H * max(float('$p_zoom'), 1.07)))" 2>/dev/null || echo "$MONITOR_MAX_H")
+                    read -r crop_w crop_h <<< "$(awk -v w="$MONITOR_MAX_W" -v h="$MONITOR_MAX_H" -v z="$p_zoom" 'BEGIN { s = (z + 0 > 1.07) ? z + 0 : 1.07; cw = w * s; ch = h * s; printf "%d %d\n", (cw == int(cw) ? cw : int(cw) + 1), (ch == int(ch) ? ch : int(ch) + 1) }')"
                 fi
                 "$SCRIPT_DIR/../thumbnails/generate-wallpaper-crops.sh" --file "$imgpath" --resolution "${crop_w}x${crop_h}"
             fi
@@ -478,6 +478,16 @@ switch() {
 
         # 3. HIGH PRIORITY: Generate colors (needed for UI)
         nice -n 5 ionice -c2 -n4 matugen "${matugen_args[@]}" &>/dev/null
+        
+        # Reuse the source hex matugen just extracted instead of re-decoding/quantizing the image in Python
+        if [[ "$color_flag" != "1" && -s "$STATE_DIR/user/generated/color.txt" ]]; then
+            local matugen_hex
+            matugen_hex="$(tr -d '[:space:]' < "$STATE_DIR/user/generated/color.txt")"
+            if [[ "$matugen_hex" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+                generate_colors_material_args[0]="--color"
+                generate_colors_material_args[1]="$matugen_hex"
+            fi
+        fi
         
         # Ensure path.txt and hyprlock use the real wallpaper path, not the color thumbnail
         if [[ -n "$imgpath" ]]; then

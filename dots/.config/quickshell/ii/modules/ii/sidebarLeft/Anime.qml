@@ -24,6 +24,10 @@ Item {
     property int tagSuggestionDelay: 210
     property var suggestionQuery: ""
     property var suggestionList: []
+    readonly property var preparedProviders: Booru.providerList.map(provider => ({
+        name: Fuzzy.prepare(provider),
+        obj: provider,
+    }))
 
     property bool pullLoading: false
     property int pullLoadingGap: 80
@@ -374,12 +378,7 @@ Item {
                         }
                         if(tagInputField.text.startsWith(`${root.commandPrefix}mode`)) {
                             root.suggestionQuery = tagInputField.text.split(" ")[1] ?? ""
-                            const providerResults = Fuzzy.go(root.suggestionQuery, Booru.providerList.map(provider => {
-                                return {
-                                    name: Fuzzy.prepare(provider),
-                                    obj: provider,
-                                }
-                            }), {
+                            const providerResults = Fuzzy.go(root.suggestionQuery, root.preparedProviders, {
                                 all: true,
                                 key: "name"
                             })

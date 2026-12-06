@@ -25,12 +25,12 @@ ShellRoot {
 
     // Stuff for every panel family
     ReloadPopup {}
-    AppDrawerWindow {}
-    SpotlightWindow {}
+    LazyLoader { loading: true; component: AppDrawerWindow {} }
+    LazyLoader { loading: true; component: SpotlightWindow {} }
     OtherPopup {}
-    NotesWindow {}
-    KDEDrawer {}
-    SettingsWindow {}
+    LazyLoader { loading: true; component: NotesWindow {} }
+    LazyLoader { loading: true; component: KDEDrawer {} }
+    LazyLoader { loading: true; component: SettingsWindow {} }
 
     // Shake-to-locate cursor helper: runs only while enabled, and resets the
     // cursor zoom if it's killed mid-magnify.

@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
+import qs
 import qs.modules.common
 import QtQuick
 import Quickshell
@@ -111,8 +112,9 @@ Singleton {
         repeat: true
         triggeredOnStart: true
 		onTriggered: {
-            gpuInfoProc.running = false
-            gpuInfoProc.running = true
+            if (!GlobalStates.screenLocked && !gpuInfoProc.running) {
+                gpuInfoProc.running = true
+            }
             // Reload files
             fileMeminfo.reload()
             fileStat.reload()
