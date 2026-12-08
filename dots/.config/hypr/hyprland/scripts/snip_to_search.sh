@@ -18,11 +18,14 @@ if ! grim -g "$geom" "$temp_img" 2>/dev/null; then
     exit 1
 fi
 
-# 3. Copy image to clipboard so it's always immediately usable
-wl-copy --type image/png < "$temp_img"
-
-# 4. Open Google Lens (User can immediately press Ctrl+V)
-xdg-open "https://lens.google.com/" >/dev/null 2>&1 &
-notify-send -a "Google Lens" -i "accessories-screenshot" \
-    "Image Copied to Clipboard" \
-    "Press Ctrl+V in Google Lens to search without uploading to public hosts."
+# 3. Upload directly via the browser using lens-search.sh (same helper as ii region selector)
+lens_script="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/ii/scripts/images/lens-search.sh"
+if [ -f "$lens_script" ]; then
+    bash "$lens_script" "$temp_img"
+else
+    wl-copy --type image/png < "$temp_img"
+    xdg-open "https://lens.google.com/" >/dev/null 2>&1 &
+    notify-send -a "Google Lens" -i "accessories-screenshot" \
+        "Image Copied to Clipboard" \
+        "Press Ctrl+V in Google Lens to search without uploading to public hosts."
+fi

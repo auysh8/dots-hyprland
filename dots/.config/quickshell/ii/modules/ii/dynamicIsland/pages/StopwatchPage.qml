@@ -1,4 +1,3 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -33,7 +32,7 @@ Item {
         anchors.rightMargin: 16
         spacing: 14
 
-        // 1. Left Side: Material Shape Hero Container (76x76px Puffy / Cookie)
+        // 1. Left Side: Material Shape Hero Container (76x76px Sunny / Cookie)
         Item {
             id: heroContainer
             Layout.preferredWidth: 76
@@ -42,6 +41,11 @@ Item {
             implicitHeight: 76
             Layout.alignment: Qt.AlignVCenter
 
+            scale: heroMouseArea.pressed ? 0.92 : (heroMouseArea.containsMouse ? 1.05 : 1.0)
+            Behavior on scale {
+                NumberAnimation { duration: 250; easing.type: Easing.OutBack }
+            }
+
             MaterialShape {
                 id: shapeBackground
                 anchors.fill: parent
@@ -49,12 +53,21 @@ Item {
                 color: stopwatchPageRoot.containerColor
                 shape: stopwatchPageRoot.isRunning ? MaterialShape.Shape.Sunny : MaterialShape.Shape.Cookie4Sided
                 animation: NumberAnimation {
-                    duration: 250
-                    easing.type: Easing.OutCubic
+                    duration: Appearance.animation.elementMove.duration
+                    easing.type: Appearance.animation.elementMove.type
+                    easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
+                }
+
+                NumberAnimation on rotation {
+                    from: 0
+                    to: 360
+                    duration: 18000
+                    loops: Animation.Infinite
+                    running: stopwatchPageRoot.visible && stopwatchPageRoot.isRunning
                 }
 
                 Behavior on color {
-                    ColorAnimation { duration: 250 }
+                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }
             }
 
@@ -65,6 +78,14 @@ Item {
                 iconSize: 32
                 fill: 1
                 color: stopwatchPageRoot.accentColor
+            }
+
+            MouseArea {
+                id: heroMouseArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: TimerService.toggleStopwatch()
             }
         }
 
@@ -92,16 +113,18 @@ Item {
                             let s = Math.floor(t % 60).toString().padStart(2, '0');
                             return m + ":" + s;
                         }
-                        font.pixelSize: 32
-                        font.weight: Font.Bold
+                        font.pixelSize: 30
+                        font.weight: Font.Black
+                        font.features: { "tnum": 1 }
                         color: Appearance.colors.colOnSurface
                     }
 
                     StyledText {
                         anchors.baseline: mainTime.baseline
                         text: "." + Math.floor((TimerService.stopwatchTime % 100)).toString().padStart(2, '0')
-                        font.pixelSize: 18
-                        font.weight: Font.DemiBold
+                        font.pixelSize: 17
+                        font.weight: Font.Bold
+                        font.features: { "tnum": 1 }
                         color: stopwatchPageRoot.accentColor
                         opacity: 0.9
                     }
@@ -111,38 +134,61 @@ Item {
                     Layout.fillWidth: true
                 }
 
-                // Lap Capsule Pill
+                // Lap Capsule Pill (compact latest lap split, never overflows island width)
                 Rectangle {
-                    implicitHeight: 30
-                    implicitWidth: lapRow.implicitWidth + 20
-                    radius: 15
-                    color: Appearance.colors.colSurfaceContainerHigh
+                    Layout.maximumWidth: 112
+                    implicitHeight: 28
+                    implicitWidth: Math.min(lapRow.implicitWidth + 16, 112)
+                    radius: 14
+                    clip: true
+                    color: (TimerService.stopwatchLaps && TimerService.stopwatchLaps.length > 0)
+                        ? Appearance.colors.colSecondaryContainer
+                        : Appearance.colors.colSurfaceContainerHigh
+
+                    Behavior on color {
+                        animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+                    }
 
                     Row {
                         id: lapRow
                         anchors.centerIn: parent
-                        spacing: 7
+                        spacing: 5
 
                         MaterialSymbol {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "flag"
-                            iconSize: 15
+                            iconSize: 13
                             fill: 1
-                            color: stopwatchPageRoot.accentColor
+                            color: (TimerService.stopwatchLaps && TimerService.stopwatchLaps.length > 0)
+                                ? Appearance.colors.colOnSecondaryContainer
+                                : stopwatchPageRoot.accentColor
                         }
 
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Lap " + (TimerService.stopwatchLaps ? (TimerService.stopwatchLaps.length + 1) : 1)
-                            font.pixelSize: 14
+                            text: {
+                                const laps = TimerService.stopwatchLaps;
+                                if (laps && laps.length > 0) {
+                                    const last = laps[laps.length - 1];
+                                    const t = Math.floor(last / 100);
+                                    const m = Math.floor(t / 60).toString().padStart(2, '0');
+                                    const s = Math.floor(t % 60).toString().padStart(2, '0');
+                                    return "#" + laps.length + " " + m + ":" + s;
+                                }
+                                return "Lap 1";
+                            }
+                            font.pixelSize: 12
                             font.weight: Font.DemiBold
-                            color: Appearance.colors.colOnSurfaceVariant
+                            font.features: { "tnum": 1 }
+                            color: (TimerService.stopwatchLaps && TimerService.stopwatchLaps.length > 0)
+                                ? Appearance.colors.colOnSecondaryContainer
+                                : Appearance.colors.colOnSurfaceVariant
                         }
                     }
                 }
             }
 
-            // Controls Row (M3 ButtonGroup with KDEDrawer tactile feedback)
+            // Controls Row (M3 ButtonGroup with expressive shape morph & tactile feedback)
             ButtonGroup {
                 id: stopwatchButtonGroup
                 Layout.fillWidth: true
@@ -150,20 +196,20 @@ Item {
                 spacing: 6
                 padding: 0
 
-                // Main Play / Pause / Resume Pill Button
+                // Main Play / Pause / Resume Pill Button (morphs pill <-> expressive squircle)
                 GroupButton {
                     id: playActionBtn
                     Layout.fillWidth: true
                     baseWidth: Math.floor((parent.width - 12) * 0.52)
                     baseHeight: 32
                     clickedWidth: baseWidth + 10
-                    buttonRadius: 16
-                    buttonRadiusPressed: 11
+                    buttonRadius: stopwatchPageRoot.isRunning ? 10 : 16
+                    buttonRadiusPressed: 8
                     bounce: true
 
-                    colBackground: stopwatchPageRoot.isRunning ? Appearance.colors.colSecondaryContainer : Appearance.colors.colTertiaryContainer
-                    colBackgroundHover: ColorUtils.mix(colBackground, Appearance.colors.colOnSurface, 0.88)
-                    colBackgroundActive: ColorUtils.mix(colBackground, Appearance.colors.colOnSurface, 0.72)
+                    colBackground: stopwatchPageRoot.isRunning ? stopwatchPageRoot.accentColor : Appearance.colors.colTertiaryContainer
+                    colBackgroundHover: ColorUtils.mix(colBackground, stopwatchPageRoot.isRunning ? stopwatchPageRoot.onAccentColor : Appearance.colors.colOnSurface, 0.88)
+                    colBackgroundActive: ColorUtils.mix(colBackground, stopwatchPageRoot.isRunning ? stopwatchPageRoot.onAccentColor : Appearance.colors.colOnSurface, 0.72)
 
                     onClicked: TimerService.toggleStopwatch()
 
@@ -176,7 +222,7 @@ Item {
                             text: stopwatchPageRoot.isRunning ? "pause" : "play_arrow"
                             iconSize: 17
                             fill: 1
-                            color: stopwatchPageRoot.isRunning ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnTertiaryContainer
+                            color: stopwatchPageRoot.isRunning ? stopwatchPageRoot.onAccentColor : Appearance.colors.colOnTertiaryContainer
                         }
 
                         StyledText {
@@ -184,7 +230,7 @@ Item {
                             text: stopwatchPageRoot.isRunning ? "Pause" : (stopwatchPageRoot.hasElapsed ? "Resume" : "Start")
                             font.pixelSize: 12
                             font.weight: Font.Bold
-                            color: stopwatchPageRoot.isRunning ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnTertiaryContainer
+                            color: stopwatchPageRoot.isRunning ? stopwatchPageRoot.onAccentColor : Appearance.colors.colOnTertiaryContainer
                         }
                     }
                 }

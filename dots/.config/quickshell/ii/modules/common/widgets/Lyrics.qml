@@ -15,6 +15,12 @@ Item {
     property color indicatorColor: Appearance.colors.colPrimaryContainer
     property color indicatorShapeColor: Appearance.colors.colOnPrimaryContainer
     property int textAlignment: Text.AlignLeft
+    // Compact mode: 5 centred lines and a text status, for tight surfaces
+    // such as the Dynamic Island. Default behaviour is unchanged.
+    property bool compact: false
+
+    readonly property int slotCount: compact ? 5 : 7
+    readonly property int firstSlot: compact ? Math.max(0, LyricsService.before - 2) : 0
 
     implicitWidth: 200
     implicitHeight: 200
@@ -39,10 +45,22 @@ Item {
 
                     MaterialLoadingIndicator {
                         anchors.fill: parent
+                        visible: !root.compact
                         loading: LyricsService.status === "loading"
                         colBg: root.indicatorColor
                         colShape: root.indicatorShapeColor
                         implicitSize: 48
+                    }
+
+                    StyledText {
+                        anchors.centerIn: parent
+                        visible: root.compact
+                        text: LyricsService.status === "loading"
+                            ? Translation.tr("Loading lyrics…")
+                            : Translation.tr("No synced lyrics")
+                        color: root.textColor
+                        opacity: 0.6
+                        font.pixelSize: Appearance.font.pixelSize.smaller
                     }
 
                     MouseArea {
@@ -58,18 +76,19 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: LyricsService.status === "ok"
-            spacing: 6
+            spacing: root.compact ? 1 : 6
 
             Repeater {
-                model: 7
+                model: root.slotCount
                 delegate: StyledText {
                     id: lyricSlot
                     required property int index
                     Layout.fillWidth: true
                     horizontalAlignment: root.textAlignment
-                    wrapMode: Text.WordWrap
-                    text: LyricsService.slots[index] ?? ""
-                    readonly property int dist: Math.abs(index - LyricsService.before)
+                    wrapMode: root.compact ? Text.NoWrap : Text.WordWrap
+                    elide: root.compact ? Text.ElideRight : Text.ElideNone
+                    text: LyricsService.slots[root.firstSlot + index] ?? ""
+                    readonly property int dist: Math.abs((root.firstSlot + index) - LyricsService.before)
                     font.pixelSize: {
                         if (dist === 0) return Appearance.font.pixelSize.normal
                         if (dist === 1) return Appearance.font.pixelSize.small

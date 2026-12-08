@@ -1,4 +1,3 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -40,41 +39,55 @@ Item {
     // 1.0 -> 0.0 (Depletes)
     property real progress: TimerService.pomodoroSecondsLeft / currentMaxDuration
 
-    implicitHeight: Math.max(mainRow.implicitHeight + 10, 100)
+    implicitHeight: Math.max(mainRow.implicitHeight + 16, 100)
 
     RowLayout {
         id: mainRow
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
-        spacing: 12
+        anchors.leftMargin: 16
+        anchors.rightMargin: 16
+        spacing: 14
 
         // 1. Left Side: Material Shape Hero Container (Flower for Focus, Cookie for Break, Sunny when Running)
         Item {
             id: heroContainer
-            Layout.preferredWidth: 78
-            Layout.preferredHeight: 78
-            implicitWidth: 78
-            implicitHeight: 78
+            Layout.preferredWidth: 76
+            Layout.preferredHeight: 76
+            implicitWidth: 76
+            implicitHeight: 76
             Layout.alignment: Qt.AlignVCenter
+
+            scale: heroMouseArea.pressed ? 0.92 : (heroMouseArea.containsMouse ? 1.05 : 1.0)
+            Behavior on scale {
+                NumberAnimation { duration: 250; easing.type: Easing.OutBack }
+            }
 
             MaterialShape {
                 id: shapeBackground
                 anchors.fill: parent
-                implicitSize: 78
+                implicitSize: 76
                 color: pomodoroPageRoot.containerColor
                 shape: pomodoroPageRoot.isRunning
                     ? MaterialShape.Shape.Sunny
                     : (pomodoroPageRoot.isBreak ? MaterialShape.Shape.Cookie4Sided : MaterialShape.Shape.Flower)
                 animation: NumberAnimation {
-                    duration: 250
-                    easing.type: Easing.OutCubic
+                    duration: Appearance.animation.elementMove.duration
+                    easing.type: Appearance.animation.elementMove.type
+                    easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
+                }
+
+                NumberAnimation on rotation {
+                    from: 0
+                    to: 360
+                    duration: 24000
+                    loops: Animation.Infinite
+                    running: pomodoroPageRoot.visible && pomodoroPageRoot.isRunning
                 }
 
                 Behavior on color {
-                    ColorAnimation { duration: 250 }
+                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }
             }
 
@@ -85,6 +98,18 @@ Item {
                 iconSize: 30
                 fill: 1
                 color: pomodoroPageRoot.accentColor
+
+                Behavior on color {
+                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+                }
+            }
+
+            MouseArea {
+                id: heroMouseArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: TimerService.togglePomodoro()
             }
         }
 
@@ -108,7 +133,8 @@ Item {
                         return m + ":" + s;
                     }
                     font.pixelSize: 30
-                    font.weight: Font.Bold
+                    font.weight: Font.Black
+                    font.features: { "tnum": 1 }
                     color: Appearance.colors.colOnSurface
                 }
 
@@ -118,20 +144,20 @@ Item {
 
                 // Subtitle Chip (M3 Capsule Pill aligned top-right)
                 Rectangle {
-                    implicitHeight: 30
-                    implicitWidth: subtitleRow.implicitWidth + 20
-                    radius: 15
+                    implicitHeight: 28
+                    implicitWidth: subtitleRow.implicitWidth + 18
+                    radius: 14
                     color: Appearance.colors.colSurfaceContainerHigh
 
                     Row {
                         id: subtitleRow
                         anchors.centerIn: parent
-                        spacing: 7
+                        spacing: 6
 
                         MaterialSymbol {
                             anchors.verticalCenter: parent.verticalCenter
                             text: pomodoroPageRoot.isBreak ? "free_breakfast" : "self_improvement"
-                            iconSize: 15
+                            iconSize: 14
                             fill: 1
                             color: pomodoroPageRoot.accentColor
                         }
@@ -147,15 +173,16 @@ Item {
                                 let total = TimerService.cyclesBeforeLongBreak || 4;
                                 return "Round " + cycle + " of " + total;
                             }
-                            font.pixelSize: 14
+                            font.pixelSize: 12
                             font.weight: Font.DemiBold
+                            font.features: { "tnum": 1 }
                             color: Appearance.colors.colOnSurfaceVariant
                         }
                     }
                 }
             }
 
-            // Controls Row (M3 ButtonGroup with responsive bounciness & tactile feedback like KDEDrawer)
+            // Controls Row (M3 ButtonGroup with expressive shape morph & tactile feedback)
             ButtonGroup {
                 id: pomodoroButtonGroup
                 Layout.fillWidth: true
@@ -163,20 +190,20 @@ Item {
                 spacing: 6
                 padding: 0
 
-                // Main Play / Pause / Resume Action Pill
+                // Main Play / Pause / Resume Action Pill (morphs pill <-> expressive squircle)
                 GroupButton {
                     id: playActionBtn
                     Layout.fillWidth: true
                     baseWidth: Math.floor((parent.width - 12) * 0.52)
                     baseHeight: 32
                     clickedWidth: baseWidth + 14
-                    buttonRadius: 16
-                    buttonRadiusPressed: 11
+                    buttonRadius: pomodoroPageRoot.isRunning ? 10 : 16
+                    buttonRadiusPressed: 8
                     bounce: true
 
-                    colBackground: pomodoroPageRoot.containerColor
-                    colBackgroundHover: ColorUtils.mix(colBackground, Appearance.colors.colOnSurface, 0.88)
-                    colBackgroundActive: ColorUtils.mix(colBackground, Appearance.colors.colOnSurface, 0.72)
+                    colBackground: pomodoroPageRoot.isRunning ? pomodoroPageRoot.accentColor : pomodoroPageRoot.containerColor
+                    colBackgroundHover: ColorUtils.mix(colBackground, pomodoroPageRoot.isRunning ? pomodoroPageRoot.accentContentColor : Appearance.colors.colOnSurface, 0.88)
+                    colBackgroundActive: ColorUtils.mix(colBackground, pomodoroPageRoot.isRunning ? pomodoroPageRoot.accentContentColor : Appearance.colors.colOnSurface, 0.72)
 
                     onClicked: TimerService.togglePomodoro()
 
@@ -189,7 +216,7 @@ Item {
                             text: pomodoroPageRoot.isRunning ? "pause" : "play_arrow"
                             iconSize: 17
                             fill: 1
-                            color: pomodoroPageRoot.contentColor
+                            color: pomodoroPageRoot.isRunning ? pomodoroPageRoot.accentContentColor : pomodoroPageRoot.contentColor
                         }
 
                         StyledText {
@@ -197,12 +224,12 @@ Item {
                             text: pomodoroPageRoot.isRunning ? "Pause" : (TimerService.pomodoroSecondsLeft < pomodoroPageRoot.currentMaxDuration ? "Resume" : "Start")
                             font.pixelSize: 12
                             font.weight: Font.Bold
-                            color: pomodoroPageRoot.contentColor
+                            color: pomodoroPageRoot.isRunning ? pomodoroPageRoot.accentContentColor : pomodoroPageRoot.contentColor
                         }
                     }
                 }
 
-                // Reset Button (Neutral Elevated Surface)
+                // Reset Button (M3 Tonal Secondary Container matching Stopwatch)
                 GroupButton {
                     id: resetBtn
                     Layout.fillWidth: true
@@ -213,9 +240,9 @@ Item {
                     buttonRadiusPressed: 11
                     bounce: true
 
-                    colBackground: Appearance.colors.colSurfaceContainerHigh
-                    colBackgroundHover: Appearance.colors.colSurfaceContainerHighest
-                    colBackgroundActive: ColorUtils.mix(Appearance.colors.colSurfaceContainerHigh, Appearance.colors.colOnSurface, 0.75)
+                    colBackground: Appearance.colors.colSecondaryContainer
+                    colBackgroundHover: ColorUtils.mix(colBackground, Appearance.colors.colOnSurface, 0.88)
+                    colBackgroundActive: ColorUtils.mix(colBackground, Appearance.colors.colOnSurface, 0.72)
 
                     onClicked: TimerService.resetPomodoro()
 
@@ -225,11 +252,11 @@ Item {
                         text: "restart_alt"
                         iconSize: 16
                         fill: 1
-                        color: Appearance.colors.colOnSurfaceVariant
+                        color: Appearance.colors.colOnSecondaryContainer
                     }
                 }
 
-                // Skip / Advance Button (Neutral Elevated Surface)
+                // Skip / Advance Button (M3 Tonal Secondary Container matching Stopwatch)
                 GroupButton {
                     id: skipBtn
                     Layout.fillWidth: true
@@ -240,9 +267,9 @@ Item {
                     buttonRadiusPressed: 11
                     bounce: true
 
-                    colBackground: Appearance.colors.colSurfaceContainerHigh
-                    colBackgroundHover: Appearance.colors.colSurfaceContainerHighest
-                    colBackgroundActive: ColorUtils.mix(Appearance.colors.colSurfaceContainerHigh, Appearance.colors.colOnSurface, 0.75)
+                    colBackground: Appearance.colors.colSecondaryContainer
+                    colBackgroundHover: ColorUtils.mix(colBackground, Appearance.colors.colOnSurface, 0.88)
+                    colBackgroundActive: ColorUtils.mix(colBackground, Appearance.colors.colOnSurface, 0.72)
 
                     onClicked: {
                         Persistent.states.timer.pomodoro.isBreak = !Persistent.states.timer.pomodoro.isBreak;
@@ -256,7 +283,7 @@ Item {
                         text: "skip_next"
                         iconSize: 16
                         fill: 1
-                        color: Appearance.colors.colOnSurfaceVariant
+                        color: Appearance.colors.colOnSecondaryContainer
                     }
                 }
             }

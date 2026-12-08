@@ -23,6 +23,15 @@ Toolbar {
     // Signals
     signal dismiss()
 
+    readonly property bool recording: root.action === RegionSelection.SnipAction.Record || root.action === RegionSelection.SnipAction.RecordWithSound
+    readonly property var screenshotActions: [
+        {"icon": "content_copy", "tip": Translation.tr("Copy to clipboard (right click to annotate)"), "action": RegionSelection.SnipAction.Copy},
+        {"icon": "edit", "tip": Translation.tr("Annotate"), "action": RegionSelection.SnipAction.Edit},
+        {"icon": "image_search", "tip": Translation.tr("Search with Google Lens"), "action": RegionSelection.SnipAction.Search},
+        {"icon": "document_scanner", "tip": Translation.tr("Recognize text"), "action": RegionSelection.SnipAction.CharRecognition},
+        {"icon": "qr_code_scanner", "tip": Translation.tr("Scan QR code"), "action": RegionSelection.SnipAction.QrCode}
+    ]
+
     ToolbarTabBar {
         id: tabBar
         tabButtonList: [
@@ -43,6 +52,27 @@ Toolbar {
                     : RegionSelection.SelectionMode.Annotate);
             if (root.selectionMode !== newMode) {
                 root.selectionMode = newMode;
+            }
+        }
+    }
+
+    Rectangle {
+        visible: !root.recording
+        Layout.alignment: Qt.AlignVCenter
+        implicitWidth: 1
+        implicitHeight: 24
+        color: Appearance.colors.colOutlineVariant
+    }
+
+    Repeater {
+        model: root.recording ? [] : root.screenshotActions
+        delegate: IconToolbarButton {
+            required property var modelData
+            text: modelData.icon
+            toggled: root.action === modelData.action
+            onClicked: root.action = modelData.action
+            StyledToolTip {
+                text: modelData.tip
             }
         }
     }

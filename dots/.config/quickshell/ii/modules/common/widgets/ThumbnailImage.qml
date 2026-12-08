@@ -42,8 +42,11 @@ StyledImage {
         id: thumbnailGeneration
         command: {
             const maxSize = Images.thumbnailSizes[root.thumbnailSizeName];
-            return ["bash", "-c", 
-                `[ -f '${FileUtils.trimFileProtocol(root.thumbnailPath)}' ] && exit 0 || { [ -x '${Directories.materialColorHelperPath}' ] && '${Directories.materialColorHelperPath}' thumbnail '${root.sourcePath}' '${FileUtils.trimFileProtocol(root.thumbnailPath)}' ${maxSize} || magick '${root.sourcePath}' -resize ${maxSize}x${maxSize} '${FileUtils.trimFileProtocol(root.thumbnailPath)}'; } && exit 1;`
+            const thumbPath = FileUtils.trimFileProtocol(root.thumbnailPath);
+            return ["bash", "-c",
+                // Generate to a unique temporary file first, then atomically move it into place.
+                // Avoids concurrent generations clobbering each other or leaving half-written PNGs.
+                `[ -f '${thumbPath}' ] && exit 0 || { tmp='${thumbPath}.$$.tmp.png'; { [ -x '${Directories.materialColorHelperPath}' ] && '${Directories.materialColorHelperPath}' thumbnail '${root.sourcePath}' "$tmp" ${maxSize} || magick '${root.sourcePath}' -resize ${maxSize}x${maxSize} "$tmp"; } && mv "$tmp" '${thumbPath}' && exit 1; rm -f "$tmp"; exit 2; }`
             ]
         }
         onExited: (exitCode, exitStatus) => {

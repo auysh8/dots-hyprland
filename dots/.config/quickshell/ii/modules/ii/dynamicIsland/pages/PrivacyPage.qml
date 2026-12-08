@@ -1,4 +1,3 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -312,23 +311,23 @@ Item {
     RowLayout {
         id: contentRow
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
+        anchors.leftMargin: 16
+        anchors.rightMargin: 16
         anchors.topMargin: 4
         anchors.bottomMargin: 6
-        spacing: 12
+        spacing: 14
         visible: !(root.hasCam && root.hasMic)
 
-        // 1. 72px M3 Expressive Hero Shape Badge (Matches Idle, Pomodoro, Download)
+        // 1. 76px M3 Expressive Hero Shape Badge (Matches Idle, Pomodoro, Stopwatch, Download)
         Item {
             id: heroBadge
-            implicitWidth: 72
-            implicitHeight: 72
-            Layout.preferredWidth: 72
-            Layout.preferredHeight: 72
+            implicitWidth: 76
+            implicitHeight: 76
+            Layout.preferredWidth: 76
+            Layout.preferredHeight: 76
             Layout.alignment: Qt.AlignVCenter
 
-            scale: heroMouseArea.pressed ? 0.94 : (heroMouseArea.containsMouse ? 1.04 : 1.0)
+            scale: heroMouseArea.pressed ? 0.92 : (heroMouseArea.containsMouse ? 1.05 : 1.0)
             Behavior on scale {
                 NumberAnimation { duration: 250; easing.type: Easing.OutBack }
             }
@@ -336,7 +335,7 @@ Item {
             MaterialShape {
                 id: heroShape
                 anchors.fill: parent
-                implicitSize: 72
+                implicitSize: 76
                 color: root.heroContainerColor
                 shape: {
                     if (root.hasCam) return MaterialShape.Shape.Cookie6Sided;
@@ -346,12 +345,21 @@ Item {
                 }
 
                 animation: NumberAnimation {
-                    duration: 250
-                    easing.type: Easing.OutCubic
+                    duration: Appearance.animation.elementMove.duration
+                    easing.type: Appearance.animation.elementMove.type
+                    easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
+                }
+
+                NumberAnimation on rotation {
+                    from: 0
+                    to: 360
+                    duration: 28000
+                    loops: Animation.Infinite
+                    running: root.visible && (root.hasCam || (root.hasMic && !root.isMuted) || root.hasScreen)
                 }
 
                 Behavior on color {
-                    ColorAnimation { duration: 250 }
+                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }
             }
 
@@ -369,7 +377,7 @@ Item {
                 color: root.heroColor
 
                 Behavior on color {
-                    ColorAnimation { duration: 200 }
+                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }
             }
 
@@ -413,14 +421,14 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                // Ripple Button for Mute / Unmute
+                // Ripple Button for Mute / Unmute (Expressive pill <-> squircle morph)
                 RippleButton {
                     id: muteActionBtn
                     visible: root.hasMic
                     implicitWidth: Math.max(76, muteBtnContent.implicitWidth + 18)
                     implicitHeight: 26
-                    buttonRadius: 13
-                    buttonRadiusPressed: 13
+                    buttonRadius: root.isMuted ? 9 : 13
+                    buttonRadiusPressed: 8
                     toggled: root.isMuted
 
                     colBackground: Appearance.colors.colSurfaceContainerHigh

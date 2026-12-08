@@ -13,6 +13,9 @@ MATUGEN_DIR="$XDG_CONFIG_HOME/matugen"
 terminalscheme="$SCRIPT_DIR/terminal/scheme-base.json"
 ILLOGICAL_IMPULSE_VIRTUAL_ENV="${ILLOGICAL_IMPULSE_VIRTUAL_ENV:-$HOME/.local/state/quickshell/.venv}"
 
+# shellcheck source=../lib/config.sh
+source "$SCRIPT_DIR/../lib/config.sh"
+
 load_shell_config() {
     if [ -f "$SHELL_CONFIG_FILE" ]; then
         eval "$(jq -r '
@@ -222,7 +225,7 @@ set_wallpaper_path() {
         filter+=' | (if ((.background.slideshow.enable)? // false) == true then .background.slideshow.enable = false else . end)'
     fi
     if [ -f "$SHELL_CONFIG_FILE" ]; then
-        jq --arg path "$path" "$filter" "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
+        config_json_update "$SHELL_CONFIG_FILE" --arg path "$path" "$filter"
         CFG_WALLPAPER_PATH="$path"
     fi
 }
@@ -230,7 +233,7 @@ set_wallpaper_path() {
 set_thumbnail_path() {
     local path="$1"
     if [ -f "$SHELL_CONFIG_FILE" ] && [ "$CFG_THUMBNAIL_PATH" != "$path" ]; then
-        jq --arg path "$path" '.background.thumbnailPath = $path' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
+        config_json_update "$SHELL_CONFIG_FILE" --arg path "$path" '.background.thumbnailPath = $path'
         CFG_THUMBNAIL_PATH="$path"
     fi
 }
@@ -241,7 +244,7 @@ get_type_from_config() {
 set_type() {
     local type="$1"
     if [ -f "$SHELL_CONFIG_FILE" ] && [ "$CFG_PALETTE_TYPE" != "$type" ]; then
-        jq --arg type "$type" '.appearance.palette.type = $type' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
+        config_json_update "$SHELL_CONFIG_FILE" --arg type "$type" '.appearance.palette.type = $type'
         CFG_PALETTE_TYPE="$type"
     fi
 }
@@ -251,7 +254,7 @@ get_accent_color_from_config() {
 set_accent_color() {
     local color="$1"
     if [ -f "$SHELL_CONFIG_FILE" ] && [ "$CFG_ACCENT_COLOR" != "$color" ]; then
-        jq --arg color "$color" '.appearance.palette.accentColor = $color' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
+        config_json_update "$SHELL_CONFIG_FILE" --arg color "$color" '.appearance.palette.accentColor = $color'
         CFG_ACCENT_COLOR="$color"
     fi
 }

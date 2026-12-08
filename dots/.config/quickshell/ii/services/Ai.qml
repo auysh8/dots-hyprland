@@ -910,6 +910,59 @@ Singleton {
     property string requestScriptFilePath: `${Directories.runtimeTmp}/ai/request.sh`
     property string pendingFilePath: ""
 
+    /* Lightweight one-shot completions (e.g. wallpaper quotes).
+       Uses its own strategy instances and never touches messageIDs, so it cannot
+       pollute or disturb an ongoing chat. */
+    property string oneShotScriptFilePath: `${Directories.state}/user/ai/oneshot.sh`
+    property var oneShotStrategies: {
+        "openai": openaiApiStrategy.createObject(this),
+        "gemini": geminiApiStrategy.createObject(this),
+        "mistral": mistralApiStrategy.createObject(this),
+    }
+
+    function generateOneShot(prompt, systemPromptOverride, callback) {
+        const model = models[currentModelId];
+        if (!model) { if (callback) callback(""); return; }
+        if (model.requires_key && !KeyringStorage.loaded) KeyringStorage.fetchKeyringData();
+        if (model.requires_key && !currentModelHasApiKey) { if (callback) callback(""); return; }
+
+        const strategy = oneShotStrategies[model.api_format || "openai"];
+        strategy.reset();
+        if (model.requires_key)
+            oneShotRequester.environment[`${apiKeyEnvVarName}`] = root.apiKeys ? (root.apiKeys[model.key_id] ?? "") : "";
+
+        const endpoint = strategy.buildEndpoint(model);
+        const messages = [{ role: "user", rawContent: prompt }];
+        // Empty tools list and no attached file: this is a plain text completion.
+        const data = strategy.buildRequestData(model, messages, systemPromptOverride ?? "", 0.9, [], "");
+
+        oneShotRequester.currentStrategy = strategy;
+        oneShotRequester.onDone = callback;
+        oneShotRequester.message = aiMessageComponent.createObject(root, {
+            "role": "assistant",
+            "model": currentModelId,
+            "content": "",
+            "rawContent": "",
+            "thinking": false,
+            "done": false,
+        });
+
+        const headerString = "-H 'Content-Type: application/json'";
+        const authHeader = strategy.buildAuthorizationHeader(apiKeyEnvVarName);
+        let scriptContent = "#!/usr/bin/env bash\n";
+        scriptContent += `curl --no-buffer --connect-timeout 10 --max-time 60 "${endpoint}" ${headerString}`
+            + (authHeader ? ` ${authHeader}` : "")
+            + ` --data '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(data))}'`
+            + "\n";
+        scriptContent = strategy.finalizeScriptContent(scriptContent);
+
+        const shellScriptPath = CF.FileUtils.trimFileProtocol(oneShotScriptFilePath);
+        oneShotScriptFile.path = Qt.resolvedUrl(shellScriptPath);
+        oneShotScriptFile.setText(scriptContent);
+        oneShotRequester.command = ["bash", shellScriptPath];
+        oneShotRequester.running = true;
+    }
+
     Component.onCompleted: {
         setModel(currentModelId, false, false); // Do necessary setup for model
         root.addUserModels() // Config onReadyChanged above might not fire if config is loaded before this service
@@ -1317,6 +1370,38 @@ Singleton {
             if (requester.message.content.includes("API key not valid")) {
                 root.addApiKeyAdvice(models[requester.message.model]);
             }
+        }
+    }
+
+    FileView {
+        id: oneShotScriptFile
+    }
+
+    Process {
+        id: oneShotRequester
+        property AiMessageData message
+        property ApiStrategy currentStrategy
+        property var onDone: null
+
+        stdout: SplitParser {
+            onRead: data => {
+                if (data.length === 0) return;
+                try {
+                    oneShotRequester.currentStrategy.parseResponseLine(data, oneShotRequester.message);
+                } catch (e) {
+                    oneShotRequester.message.content += data;
+                }
+            }
+        }
+
+        onExited: (exitCode, exitStatus) => {
+            try {
+                oneShotRequester.currentStrategy.onRequestFinished(oneShotRequester.message);
+            } catch (e) {}
+            const text = (oneShotRequester.message?.content ?? "").trim();
+            const cb = oneShotRequester.onDone;
+            oneShotRequester.onDone = null;
+            if (cb) cb(text);
         }
     }
 

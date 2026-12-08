@@ -67,9 +67,9 @@ ColumnLayout {
 
     // Quote
     ClockText {
-        visible: Config.options.background.widgets.clock.quote.enable && Config.options.background.widgets.clock.quote.text.length > 0
+        visible: Config.options.background.widgets.clock.quote.enable && QuoteService.displayText.length > 0
         font.pixelSize: Appearance.font.pixelSize.normal
-        text: Config.options.background.widgets.clock.quote.text
+        text: QuoteService.displayText
         animateChange: false
         color: clockColumn.colText
         horizontalAlignment: clockColumn.textHorizontalAlignment

@@ -49,20 +49,20 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         anchors.leftMargin: 16
         anchors.rightMargin: 16
-        spacing: 12
+        spacing: 14
 
         // =========================================================================
         // 1. Left Hero: Android Analog Clock with Dynamic M3 Shape Morphing
         // =========================================================================
         Item {
             id: clockHero
-            implicitWidth: 78
-            implicitHeight: 78
-            Layout.preferredWidth: 78
-            Layout.preferredHeight: 78
+            implicitWidth: 76
+            implicitHeight: 76
+            Layout.preferredWidth: 76
+            Layout.preferredHeight: 76
             Layout.alignment: Qt.AlignVCenter
 
-            scale: clockMouseArea.pressed ? 0.92 : (clockMouseArea.containsMouse ? 1.04 : 1.0)
+            scale: clockMouseArea.pressed ? 0.92 : (clockMouseArea.containsMouse ? 1.05 : 1.0)
             Behavior on scale {
                 NumberAnimation { duration: 250; easing.type: Easing.OutBack }
             }
@@ -70,12 +70,17 @@ Item {
             MaterialShape {
                 id: clockDialShape
                 anchors.fill: parent
-                implicitSize: 78
+                implicitSize: 76
                 shape: root.activeShape
                 color: Appearance.colors.colPrimaryContainer
+                animation: NumberAnimation {
+                    duration: Appearance.animation.elementMove.duration
+                    easing.type: Appearance.animation.elementMove.type
+                    easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
+                }
 
                 Behavior on color {
-                    ColorAnimation { duration: 250 }
+                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }
             }
 
@@ -172,24 +177,24 @@ Item {
         }
 
         // =========================================================================
-        // 3. Right Column: M3 Bento Stack (Weather & Battery with Dynamic Fill)
+        // 3. Right Column: M3 Bento Stack (Interactive Weather & Battery Pills)
         // =========================================================================
         ColumnLayout {
             Layout.alignment: Qt.AlignVCenter
             spacing: 6
 
-            // Weather Capsule (Desktop Split Hero Style)
-            Rectangle {
-                implicitWidth: 88
+            // Weather Capsule (Interactive M3 Tonal RippleButton — click to refresh)
+            RippleButton {
+                implicitWidth: 90
                 implicitHeight: 32
-                radius: 16
-                color: Appearance.colors.colPrimaryContainer
+                buttonRadius: 16
+                buttonRadiusPressed: 10
+                colBackground: Appearance.colors.colPrimaryContainer
+                colBackgroundHover: ColorUtils.mix(Appearance.colors.colPrimaryContainer, Appearance.colors.colOnPrimaryContainer, 0.9)
+                colRipple: Appearance.colors.colPrimary
+                onClicked: Weather.getData()
 
-                Behavior on color {
-                    ColorAnimation { duration: 250 }
-                }
-
-                RowLayout {
+                contentItem: RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 4
                     anchors.rightMargin: 8
@@ -225,27 +230,31 @@ Item {
                         }
                         font.pixelSize: 12
                         font.weight: Font.Bold
+                        font.features: { "tnum": 1 }
                         color: Appearance.colors.colOnPrimaryContainer
                         horizontalAlignment: Text.AlignHCenter
                     }
                 }
             }
 
-            // Battery Capsule (Duo-Pill Style matching Weather)
-            Rectangle {
-                implicitWidth: 88
+            // Battery Capsule (Interactive M3 Tonal RippleButton matching Weather)
+            RippleButton {
+                readonly property bool isLow: Battery.percentage < 0.2 && !Battery.isPluggedIn
+                implicitWidth: 90
                 implicitHeight: 32
-                radius: 16
-                color: (Battery.percentage < 0.2 && !Battery.isPluggedIn)
+                buttonRadius: 16
+                buttonRadiusPressed: 10
+                colBackground: isLow
                     ? Appearance.colors.colErrorContainer
                     : Appearance.colors.colTertiaryContainer
+                colBackgroundHover: ColorUtils.mix(
+                    colBackground,
+                    isLow ? Appearance.colors.colOnErrorContainer : Appearance.colors.colOnTertiaryContainer,
+                    0.9
+                )
+                colRipple: isLow ? Appearance.colors.colError : Appearance.colors.colTertiary
 
-                Behavior on color {
-                    ColorAnimation { duration: 250 }
-                }
-
-                // Foreground Content
-                RowLayout {
+                contentItem: RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 4
                     anchors.rightMargin: 8
@@ -281,6 +290,7 @@ Item {
                         text: Math.round(Battery.percentage * 100) + "%"
                         font.pixelSize: 12
                         font.weight: Font.Bold
+                        font.features: { "tnum": 1 }
                         color: (Battery.percentage < 0.2 && !Battery.isPluggedIn)
                             ? Appearance.colors.colOnErrorContainer
                             : Appearance.colors.colOnTertiaryContainer

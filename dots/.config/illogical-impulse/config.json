@@ -104,7 +104,7 @@
     },
     "splitRatio": "25",
     "splitSide": "left",
-    "thumbnailPath": "/home/auysh/.config/hypr/custom/scripts/mpvpaper_thumbnails/animated-cartoon-icons-in-suits-live-wallpaper-wallsflow-com.mp4.jpg",
+    "thumbnailPath": "/home/auysh/.config/hypr/custom/scripts/mpvpaper_thumbnails/retro-sea-sunset-pixel-moewalls-com.mp4.jpg",
     "transitionBezierCurve": [
       0.28,
       0.81,
@@ -160,15 +160,17 @@
         },
         "placementStrategy": "free",
         "quote": {
+          "aiGenerated": false,
+          "aiPrompt": "",
           "enable": true,
           "followClock": true,
           "text": "A man is his own friend and his own enemy."
         },
         "showOnlyWhenLocked": false,
-        "style": "cookie",
+        "style": "pixel",
         "styleLocked": "pixel",
-        "x": 1596,
-        "y": 24
+        "x": 756,
+        "y": 36
       },
       "customImage": {
         "enable": true,
@@ -192,9 +194,9 @@
         "showControls": true,
         "showLyrics": false,
         "showTitles": true,
-        "sizeMode": "1x3",
-        "x": 1500,
-        "y": 324
+        "sizeMode": "2x3",
+        "x": 1440,
+        "y": 48
       },
       "notes": {
         "enable": false,
@@ -225,8 +227,8 @@
       "todo": {
         "enable": true,
         "placementStrategy": "free",
-        "x": 1644,
-        "y": 756
+        "x": 1584,
+        "y": 336
       },
       "userCard": {
         "enable": false,

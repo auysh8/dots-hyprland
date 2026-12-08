@@ -1,5 +1,6 @@
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.services
 import QtQuick
 import Qt5Compat.GraphicalEffects
 
@@ -7,7 +8,14 @@ import Qt5Compat.GraphicalEffects
 Item {
     id: root
 
-    readonly property string quoteText: Config.options.background.widgets.clock.quote.text
+    readonly property string quoteText: QuoteService.displayText
+
+    // Tap to mint a fresh quote when AI generation is enabled.
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+        gesturePolicy: TapHandler.DragThreshold
+        onTapped: QuoteService.regenerate()
+    }
 
     implicitWidth: quoteBox.implicitWidth
     implicitHeight: quoteBox.implicitHeight
@@ -40,7 +48,7 @@ Item {
             id: quoteStyledText
             anchors.centerIn: parent
             horizontalAlignment: Text.AlignHCenter
-            text: Config.options.background.widgets.clock.quote.text
+            text: root.quoteText
             color: quoteBox.usePrimaryVariant ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
             font {
                 family: Config.options.background.widgets.clock.quote.followClock ? Config.options.background.widgets.clock.digital.font.family : Appearance.font.family.reading 

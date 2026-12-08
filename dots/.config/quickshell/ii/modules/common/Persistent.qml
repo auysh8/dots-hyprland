@@ -84,6 +84,11 @@ Singleton {
                 property string provider: "yandere"
             }
 
+            property JsonObject backgroundQuote: JsonObject {
+                property string text: ""
+                property real updatedAt: 0
+            }
+
             property JsonObject idle: JsonObject {
                 property bool inhibit: false
             }

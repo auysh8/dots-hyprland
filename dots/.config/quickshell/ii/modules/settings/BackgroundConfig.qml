@@ -1194,6 +1194,16 @@ ContentPage {
                             Config.options.background.widgets.clock.quote.followClock = checked;
                         }
                     }
+                    ConfigSwitch {
+                        buttonIcon: "auto_awesome"
+                        text: Translation.tr("AI generated")
+                        checked: Config.options.background.widgets.clock.quote.aiGenerated
+                        onCheckedChanged: {
+                            Config.options.background.widgets.clock.quote.aiGenerated = checked;
+                            if (checked)
+                                QuoteService.regenerate();
+                        }
+                    }
                     ConfigTextArea {
                         id: quoteField
                         Layout.fillWidth: true
@@ -1212,6 +1222,28 @@ ContentPage {
                             repeat: false
                             onTriggered: {
                                 Config.options.background.widgets.clock.quote.text = quoteField.value;
+                            }
+                        }
+                    }
+                    ConfigTextArea {
+                        id: quoteAiTopicField
+                        Layout.fillWidth: true
+                        fieldWidth: 300
+                        buttonIcon: "topic"
+                        text: Translation.tr("AI topic")
+                        placeholderText: Translation.tr("Optional theme, e.g. rain, stars, focus")
+                        visible: Config.options.background.widgets.clock.quote.aiGenerated
+                        value: Config.options.background.widgets.clock.quote.aiPrompt
+                        onValueChanged: {
+                            quoteAiTopicDebounceTimer.restart();
+                        }
+
+                        Timer {
+                            id: quoteAiTopicDebounceTimer
+                            interval: 600
+                            repeat: false
+                            onTriggered: {
+                                Config.options.background.widgets.clock.quote.aiPrompt = quoteAiTopicField.value;
                             }
                         }
                     }

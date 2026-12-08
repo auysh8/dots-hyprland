@@ -41,7 +41,20 @@ Scope {
 
             required property ShellScreen modelData
 
+            readonly property HyprlandMonitor hyprlandMonitor: Hyprland.monitorFor(modelData)
+            readonly property var workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && hyprlandMonitor && workspace.monitor.name === hyprlandMonitor.name)
+            readonly property bool waylandFullscreen: workspacesForMonitor.some(workspace => workspace.active && workspace.toplevels.values.some(window => window.wayland?.fullscreen))
+            readonly property bool effectiveFullscreen: waylandFullscreen || islandContainer.hasFullscreen
+            readonly property bool suppressedBySystem: GlobalStates.screenLocked || effectiveFullscreen
+
+            onSuppressedBySystemChanged: {
+                if (suppressedBySystem) {
+                    islandContainer.manualExpanded = false;
+                }
+            }
+
             screen: modelData
+            visible: !suppressedBySystem
             implicitHeight: islandContainer.height + Appearance.sizes.hyprlandGapsOut * 2
             color: "transparent"
             WlrLayershell.namespace: "quickshell:dynamicIsland"
@@ -93,7 +106,7 @@ Scope {
                 // Reactive open-window tracking (polling fallback)
                 property bool hasOpenWindow: false
                 property bool hasFullscreen: false
-                property bool suppressAutomaticModes: hasFullscreen
+                property bool suppressAutomaticModes: islandRoot.effectiveFullscreen || GlobalStates.screenLocked
                 property bool effectiveHasPopup: hasPopup && !suppressAutomaticModes
                 // Modes: 0=Idle/Media, 1=Volume, 2=Brightness, 3=CustomPopup, 4=Battery
                 property int modeOverride: 0
@@ -115,7 +128,7 @@ Scope {
                     || (islandPill && (islandPill.recoilRunning || islandPill.satelliteExpandRunning))
                 )
                 readonly property bool islandHovered: triggerArea.containsMouse || islandHoverTracker.hovered || (islandSatellite && islandSatellite.hovered) || (islandPrivacySatellite && islandPrivacySatellite.hovered)
-                property bool islandVisible: !GlobalStates.overviewOpen && (Privacy.privacyActive || hasActiveMorph || (islandPrivacySatellite && islandPrivacySatellite.pendingAttach) || (islandSatellite && islandSatellite.pendingAttach) || islandHovered || hoverExitTimer.running || taskRevealTimer.running || manualExpanded || (!suppressAutomaticModes && (mode !== 0 || (!hasOpenWindow) || (hasOpenWindow && idleMon.isIdle))))
+                property bool islandVisible: !GlobalStates.overviewOpen && !islandRoot.suppressedBySystem && (hasActiveMorph || (islandPrivacySatellite && islandPrivacySatellite.pendingAttach) || (islandSatellite && islandSatellite.pendingAttach) || islandHovered || hoverExitTimer.running || taskRevealTimer.running || manualExpanded || (!suppressAutomaticModes && (mode !== 0 || (!hasOpenWindow) || (hasOpenWindow && idleMon.isIdle))))
                 property bool expanded: manualExpanded && mode === 0 && !effectiveHasPopup
                 property bool storageWarningActive: false
                 // Keep the island visually separate from the screen edge.
@@ -167,7 +180,7 @@ Scope {
                     let fs = false;
                     if (clients) {
                         for (let i = 0; i < clients.length; i++) {
-                            if (clients[i].fullscreen) {
+                            if (clients[i].fullscreen || clients[i].fullscreenClient) {
                                 fs = true;
                                 break;
                             }
@@ -694,6 +707,8 @@ Scope {
                     ]
 
                     width: {
+                        if (snappingToSatellite && satelliteStartWidth > 0)
+                            return satelliteStartWidth;
                         if (islandContainer.expanded || islandPill.renderMode !== 0)
                             return expandedWidth;
                         const pRight = (islandSatellite && islandSatellite.visible) ? islandSatellite.morphProgress : 0;
@@ -719,6 +734,8 @@ Scope {
 
                     property bool openedFromSatellite: false
                     property bool openedFromLeftSatellite: false
+                    property real satelliteStartWidth: 0
+                    property bool snappingToSatellite: false
 
                     function triggerDetachRecoil() {
                         if (islandContainer.islandVisible && !islandContainer.expanded && islandContainer.mode === 0) {
@@ -920,20 +937,24 @@ Scope {
                         }
                     }
 
-                    NumberAnimation {
+                    SpringAnimation {
                         id: expandFromSatelliteAnim
                         target: islandPill
                         property: "anchors.horizontalCenterOffset"
-                        duration: 380
-                        easing.type: Easing.OutCubic
+                        spring: 2.5
+                        damping: 0.4
+                        epsilon: 0.5
+                        mass: 1
                     }
 
-                    NumberAnimation {
+                    SpringAnimation {
                         id: expandFromLeftSatelliteAnim
                         target: islandPill
                         property: "anchors.horizontalCenterOffset"
-                        duration: 380
-                        easing.type: Easing.OutCubic
+                        spring: 2.5
+                        damping: 0.4
+                        epsilon: 0.5
+                        mass: 1
                     }
 
                     ParallelAnimation {
@@ -1762,6 +1783,18 @@ Scope {
                             NumberAnimation {
                                 duration: 160
                                 easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        transform: Translate {
+                            x: islandPill.contentExpandedReady
+                                ? 0
+                                : (islandPill.openedFromSatellite ? 26 : (islandPill.openedFromLeftSatellite ? -26 : 0))
+                            Behavior on x {
+                                NumberAnimation {
+                                    duration: 240
+                                    easing.type: Easing.OutCubic
+                                }
                             }
                         }
 
@@ -2598,11 +2631,11 @@ Scope {
                     }
 
                     Behavior on width {
-                        enabled: (islandContainer.mode !== 0 || islandPill.renderMode !== 0 || islandContainer.expanded)
+                        enabled: !islandPill.snappingToSatellite && ((islandContainer.mode !== 0 || islandPill.renderMode !== 0 || islandContainer.expanded)
                             || ((!islandSatellite || !islandSatellite.morphRunning)
                                 && (!islandPrivacySatellite || !islandPrivacySatellite.morphRunning)
                                 && !detachRecoilAnim.running && !attachRecoilAnim.running
-                                && !leftDetachRecoilAnim.running && !leftAttachRecoilAnim.running)
+                                && !leftDetachRecoilAnim.running && !leftAttachRecoilAnim.running))
                         SpringAnimation {
                             id: pillWidthAnim
 
@@ -2957,8 +2990,8 @@ Scope {
                         enabled: !islandSatellite.morphRunning
                         NumberAnimation {
                             id: satelliteScaleAnim
-                            duration: 400
-                            easing.type: Easing.OutBack
+                            duration: islandContainer.expanded ? 160 : 380
+                            easing.type: islandContainer.expanded ? Easing.OutCubic : Easing.OutBack
                             easing.overshoot: 0.8
                         }
                     }
@@ -3253,8 +3286,16 @@ Scope {
                         onClicked: {
                             if (islandContainer.isAttachingOrDetaching) return;
                             var satOffset = (islandPill.collapsedWidth / 2) + islandSatellite.currentMargin + (islandSatellite.width / 2);
+                            var satW = islandSatellite.width;
+
                             islandPill.openedFromSatellite = true;
+                            islandPill.openedFromLeftSatellite = false;
                             expandFromSatelliteAnim.stop();
+                            expandFromLeftSatelliteAnim.stop();
+
+                            // Snap pill box to the clicked satellite's exact bounds (preserves width binding)
+                            islandPill.satelliteStartWidth = satW;
+                            islandPill.snappingToSatellite = true;
                             islandPill.anchors.horizontalCenterOffset = satOffset;
 
                             if (islandSatellite.currentSatellitePage === "pomodoro") {
@@ -3265,11 +3306,10 @@ Scope {
                                 islandContainer.expandedPageKey = "download";
                             }
                             islandContainer.manualExpanded = true;
+                            islandPill.snappingToSatellite = false;
 
                             expandFromSatelliteAnim.from = satOffset;
                             expandFromSatelliteAnim.to = 0;
-                            expandFromSatelliteAnim.duration = 380;
-                            expandFromSatelliteAnim.easing.type = Easing.OutCubic;
                             expandFromSatelliteAnim.restart();
                         }
                         onWheel: (wheel) => {
@@ -3513,8 +3553,8 @@ Scope {
                     }
 
                     readonly property real activeWidth: {
-                        if (effectiveCamActive && effectiveMicActive) return 96;
-                        if (effectiveMicActive) return 58;
+                        if (effectiveCamActive && effectiveMicActive) return 104;
+                        if (effectiveMicActive) return 64;
                         return 54;
                     }
 
@@ -3567,8 +3607,8 @@ Scope {
                         enabled: !islandPrivacySatellite.morphRunning
                         NumberAnimation {
                             id: privacyScaleAnim
-                            duration: 400
-                            easing.type: Easing.OutBack
+                            duration: islandContainer.expanded ? 160 : 380
+                            easing.type: islandContainer.expanded ? Easing.OutCubic : Easing.OutBack
                             easing.overshoot: 0.8
                         }
                     }
@@ -3666,43 +3706,63 @@ Scope {
                             // Right Chip (Microphone)
                             Rectangle {
                                 Layout.alignment: Qt.AlignVCenter
-                                implicitWidth: 42
+                                implicitWidth: 48
                                 implicitHeight: 26
                                 radius: height / 2
-                                color: ColorUtils.applyAlpha(Appearance.colors.colTertiaryContainer, 0.45)
+                                color: Privacy.micMuted
+                                    ? ColorUtils.applyAlpha(Appearance.colors.colOnSurface, 0.12)
+                                    : ColorUtils.applyAlpha(Appearance.colors.colTertiaryContainer, 0.50)
 
                                 RowLayout {
                                     anchors.centerIn: parent
-                                    spacing: 3
+                                    spacing: 4
 
                                     MaterialSymbol {
                                         Layout.alignment: Qt.AlignVCenter
-                                        text: "mic"
+                                        text: Privacy.micMuted ? "mic_off" : "mic"
                                         iconSize: 13
                                         fill: 1
-                                        color: Appearance.colors.colTertiary
+                                        color: Privacy.micMuted ? Appearance.colors.colOnSurfaceVariant : Appearance.colors.colTertiary
                                     }
 
-                                    Row {
+                                    Item {
                                         Layout.alignment: Qt.AlignVCenter
-                                        spacing: 1.5
+                                        implicitWidth: 16
+                                        implicitHeight: 14
 
-                                        Repeater {
-                                            model: 3
-                                            Rectangle {
-                                                width: 2.2
-                                                readonly property real minH: index === 1 ? 5 : 3.5
-                                                readonly property real maxH: index === 1 ? 14 : 9.5
-                                                readonly property real level: (Privacy.micLevels.length > index ? Privacy.micLevels[index] : 0) / 100.0
-                                                height: minH + level * (maxH - minH)
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                radius: 1.1
-                                                color: Appearance.colors.colTertiary
+                                        Row {
+                                            anchors.centerIn: parent
+                                            height: parent.height
+                                            spacing: 2
 
-                                                Behavior on height {
-                                                    NumberAnimation {
-                                                        duration: 65
-                                                        easing.type: Easing.OutCubic
+                                            Repeater {
+                                                model: 4
+                                                Rectangle {
+                                                    required property int index
+                                                    width: 2.4
+                                                    radius: width / 2
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    readonly property var weights: [0.68, 1.0, 0.84, 0.58]
+                                                    readonly property real rawLevel: {
+                                                        const lvls = Privacy.micLevels;
+                                                        if (!lvls || lvls.length === 0 || Privacy.micMuted) return 0;
+                                                        const idx = Math.min(lvls.length - 1, index === 3 ? 0 : index);
+                                                        const v = lvls[idx] || 0;
+                                                        return v > 1.0 ? Math.min(1.0, v / 100.0) : Math.max(0.0, v);
+                                                    }
+                                                    readonly property real curved: Math.pow(rawLevel, 0.72)
+                                                    readonly property real minH: Privacy.micMuted ? 2.6 : (index === 1 || index === 2 ? 4.0 : 2.8)
+                                                    readonly property real maxH: 13.0 * weights[index]
+                                                    height: minH + curved * (maxH - minH)
+                                                    color: Privacy.micMuted
+                                                        ? ColorUtils.applyAlpha(Appearance.colors.colOnSurfaceVariant, 0.55)
+                                                        : Appearance.colors.colTertiary
+
+                                                    Behavior on height {
+                                                        NumberAnimation {
+                                                            duration: 85
+                                                            easing.type: Easing.OutCubic
+                                                        }
                                                     }
                                                 }
                                             }
@@ -3766,37 +3826,55 @@ Scope {
                         // Case 3: SINGLE ACTIVE (Microphone Only)
                         RowLayout {
                             anchors.centerIn: parent
-                            spacing: 5
+                            spacing: 6
                             visible: islandPrivacySatellite.effectiveMicActive && !islandPrivacySatellite.effectiveCamActive
 
                             MaterialSymbol {
                                 Layout.alignment: Qt.AlignVCenter
-                                text: "mic"
+                                text: Privacy.micMuted ? "mic_off" : "mic"
                                 iconSize: 15
                                 fill: 1
-                                color: Appearance.colors.colTertiary
+                                color: Privacy.micMuted ? Appearance.colors.colOnSurfaceVariant : Appearance.colors.colTertiary
                             }
 
-                            Row {
+                            Item {
                                 Layout.alignment: Qt.AlignVCenter
-                                spacing: 2
+                                implicitWidth: 18
+                                implicitHeight: 16
 
-                                Repeater {
-                                    model: 3
-                                    Rectangle {
-                                        width: 2.5
-                                        readonly property real minH: index === 1 ? 6 : 4
-                                        readonly property real maxH: index === 1 ? 15 : 10.5
-                                        readonly property real level: (Privacy.micLevels.length > index ? Privacy.micLevels[index] : 0) / 100.0
-                                        height: minH + level * (maxH - minH)
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        radius: 1.25
-                                        color: Appearance.colors.colTertiary
+                                Row {
+                                    anchors.centerIn: parent
+                                    height: parent.height
+                                    spacing: 2.2
 
-                                        Behavior on height {
-                                            NumberAnimation {
-                                                duration: 65
-                                                easing.type: Easing.OutCubic
+                                    Repeater {
+                                        model: 4
+                                        Rectangle {
+                                            required property int index
+                                            width: 2.6
+                                            radius: width / 2
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            readonly property var weights: [0.68, 1.0, 0.84, 0.58]
+                                            readonly property real rawLevel: {
+                                                const lvls = Privacy.micLevels;
+                                                if (!lvls || lvls.length === 0 || Privacy.micMuted) return 0;
+                                                const idx = Math.min(lvls.length - 1, index === 3 ? 0 : index);
+                                                const v = lvls[idx] || 0;
+                                                return v > 1.0 ? Math.min(1.0, v / 100.0) : Math.max(0.0, v);
+                                            }
+                                            readonly property real curved: Math.pow(rawLevel, 0.72)
+                                            readonly property real minH: Privacy.micMuted ? 2.8 : (index === 1 || index === 2 ? 4.5 : 3.2)
+                                            readonly property real maxH: 15.0 * weights[index]
+                                            height: minH + curved * (maxH - minH)
+                                            color: Privacy.micMuted
+                                                ? ColorUtils.applyAlpha(Appearance.colors.colOnSurfaceVariant, 0.55)
+                                                : Appearance.colors.colTertiary
+
+                                            Behavior on height {
+                                                NumberAnimation {
+                                                    duration: 85
+                                                    easing.type: Easing.OutCubic
+                                                }
                                             }
                                         }
                                     }
@@ -3815,17 +3893,24 @@ Scope {
                         onClicked: {
                             if (islandContainer.isAttachingOrDetaching) return;
                             var satOffset = (islandPill.collapsedWidth / 2) + islandPrivacySatellite.currentMargin + (islandPrivacySatellite.width / 2);
+                            var satW = islandPrivacySatellite.width;
+
                             islandPill.openedFromLeftSatellite = true;
+                            islandPill.openedFromSatellite = false;
+                            expandFromSatelliteAnim.stop();
                             expandFromLeftSatelliteAnim.stop();
+
+                            // Snap pill box to the clicked satellite's exact bounds (preserves width binding)
+                            islandPill.satelliteStartWidth = satW;
+                            islandPill.snappingToSatellite = true;
                             islandPill.anchors.horizontalCenterOffset = -satOffset;
 
                             islandContainer.expandedPageKey = "privacy";
                             islandContainer.manualExpanded = true;
+                            islandPill.snappingToSatellite = false;
 
                             expandFromLeftSatelliteAnim.from = -satOffset;
                             expandFromLeftSatelliteAnim.to = 0;
-                            expandFromLeftSatelliteAnim.duration = 380;
-                            expandFromLeftSatelliteAnim.easing.type = Easing.OutCubic;
                             expandFromLeftSatelliteAnim.restart();
                         }
                         onEntered: {

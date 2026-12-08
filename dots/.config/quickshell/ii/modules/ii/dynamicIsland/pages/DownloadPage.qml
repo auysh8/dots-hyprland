@@ -1,4 +1,3 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -137,22 +136,22 @@ Item {
     RowLayout {
         id: contentRow
         anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
+        anchors.leftMargin: 16
+        anchors.rightMargin: 16
         anchors.topMargin: 4
         anchors.bottomMargin: 6
-        spacing: 12
+        spacing: 14
 
         // ================= 1. Large M3 Hero Shape Badge (Matches Idle, Pomodoro, Stopwatch) =================
         Item {
             id: heroBadge
-            implicitWidth: 74
-            implicitHeight: 74
-            Layout.preferredWidth: 74
-            Layout.preferredHeight: 74
+            implicitWidth: 76
+            implicitHeight: 76
+            Layout.preferredWidth: 76
+            Layout.preferredHeight: 76
             Layout.alignment: Qt.AlignVCenter
 
-            scale: cardMouseArea.pressed ? 0.94 : (cardMouseArea.containsMouse ? 1.04 : 1.0)
+            scale: cardMouseArea.pressed ? 0.92 : (cardMouseArea.containsMouse ? 1.05 : 1.0)
             Behavior on scale {
                 NumberAnimation { duration: 250; easing.type: Easing.OutBack }
             }
@@ -160,7 +159,7 @@ Item {
             MaterialShape {
                 id: shapeBackground
                 anchors.fill: parent
-                implicitSize: 74
+                implicitSize: 76
                 color: root.heroContainerColor
                 shape: {
                     if (root.isCompleted) return MaterialShape.Shape.VerySunny;
@@ -170,12 +169,21 @@ Item {
                 }
 
                 animation: NumberAnimation {
-                    duration: 250
-                    easing.type: Easing.OutCubic
+                    duration: Appearance.animation.elementMove.duration
+                    easing.type: Appearance.animation.elementMove.type
+                    easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
+                }
+
+                NumberAnimation on rotation {
+                    from: 0
+                    to: 360
+                    duration: 20000
+                    loops: Animation.Infinite
+                    running: root.visible && DownloadService.active && !root.isCompleted && !root.isPaused && !root.isInterrupted
                 }
 
                 Behavior on color {
-                    ColorAnimation { duration: 250 }
+                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }
             }
 
@@ -266,6 +274,7 @@ Item {
                             }
                             font.pixelSize: 11
                             font.weight: Font.SemiBold
+                            font.features: { "tnum": 1 }
                             color: root.speedContentColor
                         }
                     }
@@ -284,7 +293,7 @@ Item {
                         color: root.dataPillColor
 
                         Behavior on color {
-                            ColorAnimation { duration: 250 }
+                            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                         }
                     }
 
@@ -309,6 +318,7 @@ Item {
                             text: root.telemetrySizeOrEta
                             font.pixelSize: 11
                             font.weight: Font.Medium
+                            font.features: { "tnum": 1 }
                             color: root.dataContentColor
                         }
                     }
@@ -348,7 +358,7 @@ Item {
                         color: root.percentPillColor
 
                         Behavior on color {
-                            ColorAnimation { duration: 250 }
+                            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                         }
                     }
 
@@ -359,6 +369,7 @@ Item {
                         font.pixelSize: 11
                         font.weight: Font.Black
                         font.family: Appearance.font.family.main
+                        font.features: { "tnum": 1 }
                         color: root.progressHighlightColor
                     }
                 }
