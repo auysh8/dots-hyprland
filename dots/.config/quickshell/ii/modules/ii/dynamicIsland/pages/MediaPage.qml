@@ -69,6 +69,21 @@ Item {
         return mins + ":" + (secs < 10 ? "0" : "") + secs;
     }
 
+    function getPlayerLength(player) {
+        if (!player) return 0;
+        if (player.length && !isNaN(player.length) && player.length > 0) {
+            return player.length;
+        }
+        const raw = player.metadata ? player.metadata["mpris:length"] : null;
+        if (raw !== undefined && raw !== null) {
+            const num = Number(raw);
+            if (!isNaN(num) && num > 0) {
+                return num / 1000000;
+            }
+        }
+        return 0;
+    }
+
     function cycleLoopStatus() {
         if (!activePlayer || activePlayer.loopStatus === undefined) return;
         if (activePlayer.loopStatus === MprisLoopStatus.None) {
@@ -116,6 +131,7 @@ Item {
     property real lastObservedRawPosition: 0
     property real lastRawPositionChangeTime: 0
     readonly property string activeTrackTitle: activePlayer?.trackTitle ?? ""
+    readonly property real totalDuration: root.getPlayerLength(timelinePlayer) || root.getPlayerLength(activePlayer) || 0
     
     onActiveTrackTitleChanged: {
         root.currentPosition = timelinePlayer ? timelinePlayer.position : 0
@@ -181,7 +197,7 @@ Item {
             // (prevents ghost/stuck player timers from running forever when player is frozen)
             let isAdvancing = (now - root.lastRawPositionChangeTime) < 3500;
             if (isAdvancing) {
-                let dur = timelinePlayer?.length || activePlayer?.length || 0;
+                let dur = root.totalDuration;
                 if (dur <= 0 || root.currentPosition < dur) {
                     root.currentPosition += 0.02;
                 }
@@ -578,7 +594,7 @@ Item {
                     WaveProgressBar {
                         anchors.fill: parent
                         progress: {
-                            const dur = timelinePlayer?.length || activePlayer?.length || 0;
+                            const dur = root.totalDuration;
                             if (dur <= 0) return (isPlaying ? 0.30 : 0);
                             return Math.min(1.0, Math.max(0.0, root.currentPosition / dur));
                         }
@@ -612,7 +628,7 @@ Item {
                         trackColor: ColorUtils.applyAlpha(Appearance.colors.colOnSurface, 0.20)
                         handleColor: root.pillColor
                         value: {
-                            const dur = timelinePlayer?.length || activePlayer?.length || 0;
+                            const dur = root.totalDuration;
                             if (dur <= 0) return 0;
                             return Math.min(1.0, Math.max(0.0, root.currentPosition / dur));
                         }
@@ -634,18 +650,25 @@ Item {
                     Layout.rightMargin: 4
 
                     StyledText {
+                        Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
                         text: root.formatTime(root.currentPosition)
                         font.pixelSize: 11
                         font.weight: Font.Medium
+                        font.features: { "tnum": 1 }
                         color: root.secondaryContentColor
                     }
 
-                    Item { Layout.fillWidth: true }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 8
+                    }
 
                     StyledText {
-                        text: root.formatTime(timelinePlayer?.length || activePlayer?.length || 0, "--:--")
+                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        text: root.formatTime(root.totalDuration, "--:--")
                         font.pixelSize: 11
                         font.weight: Font.Medium
+                        font.features: { "tnum": 1 }
                         color: root.secondaryContentColor
                     }
                 }
@@ -667,7 +690,7 @@ Item {
                     baseHeight: 38
                     clickedWidth: baseWidth + 8
                     buttonRadius: 19
-                    buttonRadiusPressed: 13
+                    buttonRadiusPressed: 11
                     bounce: true
 
                     colBackground: ColorUtils.applyAlpha(root.contentColor, 0.12)
@@ -686,15 +709,15 @@ Item {
                     }
                 }
 
-                // Play / Pause Button
+                // Play / Pause Button (M3 Expressive pill <-> rounded-squircle morph)
                 GroupButton {
                     id: playBtn
                     Layout.fillWidth: true
                     baseWidth: 60
                     baseHeight: 38
                     clickedWidth: baseWidth + 10
-                    buttonRadius: 19
-                    buttonRadiusPressed: 13
+                    buttonRadius: (activePlayer && activePlayer.isPlaying) ? 12 : 19
+                    buttonRadiusPressed: 9
                     bounce: true
 
                     colBackground: root.pillColor
@@ -721,7 +744,7 @@ Item {
                     baseHeight: 38
                     clickedWidth: baseWidth + 8
                     buttonRadius: 19
-                    buttonRadiusPressed: 13
+                    buttonRadiusPressed: 11
                     bounce: true
 
                     colBackground: ColorUtils.applyAlpha(root.contentColor, 0.12)
