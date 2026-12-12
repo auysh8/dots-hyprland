@@ -57,9 +57,13 @@ AbstractBackgroundWidget {
     }
 
     property int monthShift: 0
-    readonly property var today: new Date()
+    readonly property var today: {
+        void DateTime.dayKey;
+        return new Date();
+    }
 
     property var viewingDate: {
+        void DateTime.dayKey;
         let d = new Date()
         d.setDate(1)
         d.setMonth(d.getMonth() + monthShift)

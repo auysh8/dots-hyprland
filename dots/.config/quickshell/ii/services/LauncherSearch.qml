@@ -21,8 +21,49 @@ Singleton {
             root.query = prefix + root.query;
         }
     }
+    readonly property string fileSearchHelperScript: FileUtils.trimFileProtocol(`${Directories.scriptPath}/file_search_helper.py`)
+    readonly property var fileSearchHelperCommand: ["python3", fileSearchHelperScript]
+    property var slashFileResults: []
+    property string lastSlashFileQuery: ""
+
     onQueryChanged: {
         FileSearch.search(StringUtils.cleanPrefix(root.query, Config.options.search.prefix.app));
+        if (Config.options.search.fileSearch.enableSlashSearch && root.query.startsWith("/")) {
+            slashFileSearchTimer.restart();
+        } else {
+            slashFileSearchTimer.stop();
+        }
+    }
+
+    Timer {
+        id: slashFileSearchTimer
+        interval: 120
+        onTriggered: {
+            if (Config.options.search.fileSearch.enableSlashSearch && root.query.startsWith("/")) {
+                slashFileSearchProc.search(root.query);
+            }
+        }
+    }
+
+    Process {
+        id: slashFileSearchProc
+        property string targetQuery: ""
+        function search(q) {
+            slashFileSearchProc.running = false;
+            slashFileSearchProc.targetQuery = q;
+            slashFileSearchProc.command = [...root.fileSearchHelperCommand, "file-search", q];
+            slashFileSearchProc.running = true;
+        }
+        stdout: SplitParser {
+            onRead: data => {
+                try {
+                    root.slashFileResults = JSON.parse(data);
+                    root.lastSlashFileQuery = slashFileSearchProc.targetQuery;
+                } catch (e) {
+                    root.slashFileResults = [];
+                }
+            }
+        }
     }
 
     // https://specifications.freedesktop.org/menu/latest/category-registry.html
@@ -402,6 +443,45 @@ Singleton {
             }
             return null;
         }).filter(Boolean);
+
+        //////// File & Folder Search with "/" /////////
+        if (Config.options.search.fileSearch.enableSlashSearch && root.query.startsWith("/")) {
+            let fileItems = [];
+            if (root.lastSlashFileQuery === root.query && root.slashFileResults.length > 0) {
+                fileItems = root.slashFileResults.map(item => {
+                    return resultComp.createObject(null, {
+                        name: item.path,
+                        comment: item.comment,
+                        verb: Translation.tr(item.verb),
+                        type: item.is_dir ? Translation.tr("Folder") : Translation.tr("File"),
+                        iconName: item.is_dir ? "folder" : "description",
+                        iconType: LauncherSearchResult.IconType.Material,
+                        execute: () => {
+                            Quickshell.execDetached([...root.fileSearchHelperCommand, "file-open", item.path]);
+                        }
+                    });
+                });
+            } else {
+                fileItems = [resultComp.createObject(null, {
+                    name: root.query,
+                    comment: `${root.query} — ${Translation.tr("Open in file manager")}`,
+                    verb: Translation.tr("Open"),
+                    type: Translation.tr("File"),
+                    iconName: "folder_open",
+                    iconType: LauncherSearchResult.IconType.Material,
+                    execute: () => {
+                        Quickshell.execDetached([...root.fileSearchHelperCommand, "file-open", root.query]);
+                    }
+                })];
+            }
+
+            const exactActionMatch = root.allActions.some(a => {
+                const actStr = `${Config.options.search.prefix.action}${a.action}`;
+                return root.query === actStr || root.query.startsWith(actStr + " ");
+            });
+
+            return exactActionMatch ? launcherActionObjects.concat(fileItems) : fileItems.concat(launcherActionObjects);
+        }
 
         //////// Prioritized by prefix /////////
         let result = [];

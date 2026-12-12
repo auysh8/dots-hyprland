@@ -63,7 +63,7 @@ Item { // Window
         isBrowser ? "public" : 
         isTerminal ? "terminal" : ""
 
-    property string iconPath: Quickshell.iconPath(AppSearch.guessIcon(windowData?.class), "image-missing")
+    property string iconPath: SystemAppearance.iconPath(AppSearch.guessIcon(windowData?.class), "image-missing")
 
     property real windowPadding: 3
 
@@ -117,22 +117,22 @@ Item { // Window
         border.width: (Config.options?.appearance?.borderless ?? true) ? 0 : 1
 
         // Live Window Preview Capture
-        ScreencopyView {
+        SmoothScreencopyView {
             id: windowPreview
             anchors.fill: parent
             captureSource: GlobalStates.overviewOpen ? root.toplevel : null
             live: true
+        }
 
-            // Interaction and dimming tint overlay
-            Rectangle {
-                anchors.fill: parent
-                color: root.pressed ? ColorUtils.transparentize(Appearance.colors.colLayer2Active, 0.4) : 
-                    root.hovered ? ColorUtils.transparentize(Appearance.colors.colLayer2Hover, 0.6) : 
-                    ColorUtils.transparentize(Appearance.colors.colLayer2, 0.75)
+        // Interaction and dimming tint overlay
+        Rectangle {
+            anchors.fill: parent
+            color: root.pressed ? ColorUtils.transparentize(Appearance.colors.colLayer2Active, 0.4) : 
+                root.hovered ? ColorUtils.transparentize(Appearance.colors.colLayer2Hover, 0.6) : 
+                ColorUtils.transparentize(Appearance.colors.colLayer2, 0.75)
 
-                Behavior on color {
-                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-                }
+            Behavior on color {
+                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
             }
         }
 

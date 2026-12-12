@@ -28,6 +28,7 @@ AbstractBackgroundWidget {
         property string icon: ""
         property string value: ""
         property string label: ""
+        property real level: 0
         property int shape: MaterialShape.Shape.Cookie12Sided
         property color bgColor: Appearance.colors.colPrimaryContainer
         property color shapeColor: Appearance.colors.colPrimary
@@ -40,6 +41,14 @@ AbstractBackgroundWidget {
         StyledRectangularShadow {
             target: statCard
             z: -2
+        }
+
+        LiquidWaveFill {
+            anchors.fill: parent
+            radius: statCard.radius
+            level: statCard.level
+            liquidColor: ColorUtils.applyAlpha(statCard.shapeColor, 0.32)
+            active: root.visible
         }
 
         ColumnLayout {
@@ -94,12 +103,14 @@ AbstractBackgroundWidget {
             icon: "planner_review"
             value: Math.round(ResourceUsage.cpuUsage * 100) + "%"
             label: "CPU"
+            level: ResourceUsage.cpuUsage
             shape: MaterialShape.Shape.Gem
         }
         StatCard {
             icon: "memory"
             value: Math.round(ResourceUsage.memoryUsedPercentage * 100) + "%"
             label: "RAM"
+            level: ResourceUsage.memoryUsedPercentage
             shape: MaterialShape.Shape.Cookie4Sided
             bgColor: Appearance.colors.colSecondaryContainer
             shapeColor: Appearance.colors.colSecondary
@@ -110,6 +121,7 @@ AbstractBackgroundWidget {
                 ? Math.round(Battery.percentage * 100) + "%"
                 : Math.round(ResourceUsage.diskUsedPercentage * 100) + "%"
             label: root.hasBattery ? "Battery" : "Disk"
+            level: root.hasBattery ? Battery.percentage : ResourceUsage.diskUsedPercentage
             shape: MaterialShape.Shape.Cookie12Sided
             bgColor: Appearance.colors.colTertiaryContainer
             shapeColor: Appearance.colors.colTertiary

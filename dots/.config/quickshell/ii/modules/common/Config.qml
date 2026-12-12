@@ -110,6 +110,15 @@ Singleton {
                 property bool borderless: true
                 property bool extraBackgroundTint: true
                 property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen
+                property JsonObject icons: JsonObject {
+                    property string theme: "Tela"
+                    property bool followScheme: true
+                    property bool dynamicColor: true
+                    property bool preventBreezeOverride: true
+                    property int keepGenerated: 6
+                    property string lightVariant: "" // Optional explicit override, empty = auto
+                    property string darkVariant: ""
+                }
                 property JsonObject fonts: JsonObject {
                     property string main: "Sora"
                     property string numbers: "Sora"
@@ -129,6 +138,7 @@ Singleton {
                     property bool enableAppsAndShell: true
                     property bool enableQtApps: true
                     property bool enableTerminal: true
+                    property bool lockKonsoleColors: true
                     property JsonObject terminalGenerationProps: JsonObject {
                         property real harmony: 0.6
                         property real harmonizeThreshold: 100
@@ -472,6 +482,9 @@ Singleton {
                 property real hoverRegionHeight: 2
                 property bool pinnedOnStartup: false
                 property bool hoverToReveal: true // When false, only reveals on empty workspace
+                property bool showPreviews: true
+                property bool showTooltips: true // App name on hover; shown in the preview header when previews open
+                property bool scrollToCycleWindows: false // Scroll on an app icon to focus its next/previous window
                 property list<string> pinnedApps: [ // IDs of pinned entries
                     "org.kde.dolphin", "kitty",]
                 property list<string> ignoredAppRegexes: []
@@ -645,6 +658,7 @@ Singleton {
                 }
                  property JsonObject fileSearch: JsonObject {
                     property bool enable: false
+                    property bool enableSlashSearch: true // "/" path & fuzzy local filename search via fd
                     property list<string> paths: [Directories.home]
                     property list<string> exclude: [".git", "node_modules", "target", "build"]
                     property bool excludeHiddenDirs: true

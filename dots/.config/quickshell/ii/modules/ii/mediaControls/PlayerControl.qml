@@ -27,6 +27,7 @@ Item { // Player instance
     property string artFilePath: mediaContext.artFilePath
     property bool downloaded: mediaContext.downloaded
     property string displayedArtFilePath: mediaContext.displayedArtFilePath
+    readonly property string trackKey: `${root.player?.trackTitle ?? ""}::${root.player?.trackArtist ?? ""}`
 
     Timer {
         id: playerArtReloadTimer
@@ -163,62 +164,37 @@ Item { // Player instance
             anchors.margins: 13
             spacing: 15
 
-            Rectangle { // Art background
+            FlippingMediaCover { // 3D flipping album art
                 id: artBackground
                 Layout.fillHeight: true
                 implicitWidth: height
                 radius: Appearance.rounding.verysmall
-                color: ColorUtils.transparentize(blendedColors.colLayer1, 0.5)
-
-                layer.enabled: true
-                layer.effect: OpacityMask {
-                    maskSource: Rectangle {
-                        width: artBackground.width
-                        height: artBackground.height
-                        radius: artBackground.radius
-                    }
-                }
-
-                StyledImage { // Art image
-                    id: mediaArt
-                    property int size: parent.height
-                    anchors.fill: parent
-
-                    source: root.displayedArtFilePath
-                    fillMode: Image.PreserveAspectCrop
-                    cache: false
-                    antialiasing: true
-
-                    width: size
-                    height: size
-                }
+                backgroundColor: ColorUtils.transparentize(blendedColors.colLayer1, 0.5)
+                fallbackIconColor: blendedColors.colSubtext
+                artUrl: root.displayedArtFilePath
+                trackKey: root.trackKey
+                active: root.visible
             }
 
             ColumnLayout { // Info & controls
                 Layout.fillHeight: true
                 spacing: 2
 
-                StyledText {
+                ScrollingLabel {
                     id: trackTitle
                     Layout.fillWidth: true
                     font.pixelSize: Appearance.font.pixelSize.large
                     color: blendedColors.colOnLayer0
-                    elide: Text.ElideRight
                     text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || "Untitled"
-                    animateChange: true
-                    animationDistanceX: 6
-                    animationDistanceY: 0
+                    active: root.visible
                 }
-                StyledText {
+                ScrollingLabel {
                     id: trackArtist
                     Layout.fillWidth: true
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: blendedColors.colSubtext
-                    elide: Text.ElideRight
-                    text: root.player?.trackArtist
-                    animateChange: true
-                    animationDistanceX: 6
-                    animationDistanceY: 0
+                    text: root.player?.trackArtist || ""
+                    active: root.visible
                 }
                 Item { Layout.fillHeight: true }
                 Item {
@@ -244,7 +220,10 @@ Item { // Player instance
                         }
                         TrackChangeButton {
                             iconName: "skip_previous"
-                            downAction: () => root.player?.previous()
+                            downAction: () => {
+                                artBackground.expectDirection(-1);
+                                root.player?.previous();
+                            }
                         }
                         Item {
                             id: progressBarContainer
@@ -309,7 +288,10 @@ Item { // Player instance
                         }
                         TrackChangeButton {
                             iconName: "skip_next"
-                            downAction: () => root.player?.next()
+                            downAction: () => {
+                                artBackground.expectDirection(1);
+                                root.player?.next();
+                            }
                         }
                     }
 

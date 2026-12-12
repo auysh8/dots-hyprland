@@ -69,6 +69,7 @@ Item {
     readonly property int focusedWeekIndex: 2 // The third row, 0-indexed
     readonly property int focusDayOfWeekIndex: 6
     property date dateInFirstWeek: {
+        void DateTime.dayKey;
         const currentDate = new Date();
         const currentMonth = currentDate.getMonth();
         const currentYear = currentDate.getFullYear();

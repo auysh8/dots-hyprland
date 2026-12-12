@@ -40,6 +40,14 @@ ContentPage {
                 text: Translation.tr("Shell & utilities theming must also be enabled")
             }
         }
+        ConfigSwitch {
+            buttonIcon: "lock"
+            text: Translation.tr("Keep Konsole color scheme")
+            checked: Config.options.appearance.wallpaperTheming.lockKonsoleColors
+            onCheckedChanged: {
+                Config.options.appearance.wallpaperTheming.lockKonsoleColors = checked;
+            }
+        }
         ConfigRow {
             uniform: true
             ConfigSwitch {
