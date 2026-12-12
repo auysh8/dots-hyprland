@@ -15,6 +15,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions as CF
+import qs.modules.settings
 
 ApplicationWindow {
     id: root
@@ -51,6 +52,97 @@ ApplicationWindow {
     ]
 
     property string currentComponent: "modules/settings/QuickConfig.qml"
+    property var pendingScrollTarget: null
+    property Item currentHighlight: null
+
+    Component {
+        id: searchHighlightComponent
+        Rectangle {
+            id: hlRect
+            z: 999
+            radius: Appearance.rounding.small
+            color: Appearance.m3colors.m3primary
+            opacity: 0
+            enabled: false
+
+            SequentialAnimation {
+                running: true
+                NumberAnimation {
+                    target: hlRect
+                    property: "opacity"
+                    from: 0
+                    to: 0.24
+                    duration: 180
+                    easing.type: Easing.OutCubic
+                }
+                PauseAnimation { duration: 1200 }
+                NumberAnimation {
+                    target: hlRect
+                    property: "opacity"
+                    to: 0
+                    duration: 600
+                    easing.type: Easing.InOutCubic
+                }
+                ScriptAction {
+                    script: {
+                        if (root.currentHighlight === hlRect) root.currentHighlight = null;
+                        hlRect.destroy();
+                    }
+                }
+            }
+        }
+    }
+
+    function findMatchingItem(node, query) {
+        if (!node || !query) return null;
+        const q = query.toLowerCase();
+        if (typeof node.title === "string" && node.title.toLowerCase() === q) return node;
+        if (typeof node.text === "string" && node.text.toLowerCase() === q) return node;
+        const kids = node.children;
+        if (kids) {
+            for (let i = 0; i < kids.length; i++) {
+                const found = findMatchingItem(kids[i], query);
+                if (found) return found;
+            }
+        }
+        return null;
+    }
+
+    function scrollToPendingTarget() {
+        if (!pendingScrollTarget || !pageLoader.item || !pageLoader.item.contentItem) return;
+        const flick = pageLoader.item;
+        let hit = null;
+        if (pendingScrollTarget.label) {
+            hit = findMatchingItem(flick.contentItem, pendingScrollTarget.label);
+        }
+        if (!hit && pendingScrollTarget.section) {
+            hit = findMatchingItem(flick.contentItem, pendingScrollTarget.section);
+        }
+        pendingScrollTarget = null;
+        if (!hit) return;
+        const pos = hit.mapToItem(flick.contentItem, 0, 0);
+        const maxY = Math.max(0, flick.contentHeight - flick.height);
+        const targetY = pos.y - Math.max(60, (flick.height - hit.height) * 0.35);
+        flick.contentY = Math.max(0, Math.min(maxY, targetY));
+
+        if (root.currentHighlight) {
+            root.currentHighlight.destroy();
+            root.currentHighlight = null;
+        }
+        root.currentHighlight = searchHighlightComponent.createObject(flick.contentItem, {
+            x: pos.x - 8,
+            y: pos.y - 4,
+            width: hit.width + 16,
+            height: hit.height + 8
+        });
+    }
+
+    Timer {
+        id: scrollTargetTimer
+        interval: 120
+        repeat: false
+        onTriggered: root.scrollToPendingTarget()
+    }
 
     property var flatPages: {
         let arr = [];
@@ -88,7 +180,11 @@ ApplicationWindow {
         Keys.onPressed: (event) => {
             if (event.modifiers === Qt.ControlModifier) {
                 let len = root.flatPages.length;
-                if (event.key === Qt.Key_PageDown || event.key === Qt.Key_Tab) {
+                if (event.key === Qt.Key_F || event.key === Qt.Key_K) {
+                    settingsSearchBar.focusSearch();
+                    event.accepted = true;
+                }
+                else if (event.key === Qt.Key_PageDown || event.key === Qt.Key_Tab) {
                     root.currentComponent = root.flatPages[(root.flatIndex + 1) % len];
                     event.accepted = true;
                 }
@@ -124,6 +220,24 @@ ApplicationWindow {
                 id: windowControlsRow
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right
+                spacing: 10
+
+                SettingsSearchBar {
+                    id: settingsSearchBar
+                    sections: root.sections
+                    implicitWidth: Math.min(380, Math.max(240, root.width * 0.34))
+                    onNavigateTo: (component, targetLabel, targetSection) => {
+                        root.pendingScrollTarget = (targetLabel || targetSection)
+                            ? { label: targetLabel, section: targetSection }
+                            : null;
+                        if (root.currentComponent === component) {
+                            scrollTargetTimer.restart();
+                        } else {
+                            root.currentComponent = component;
+                        }
+                    }
+                }
+
                 RippleButton {
                     buttonRadius: Appearance.rounding.full
                     implicitWidth: 28
@@ -386,11 +500,20 @@ ApplicationWindow {
                             y: 0
                         }
 
+                        onLoaded: {
+                            if (root.pendingScrollTarget) {
+                                scrollTargetTimer.restart();
+                            }
+                        }
+
                         onStatusChanged: {
                             if (status === Loader.Error) {
                                 console.error("[Settings PageLoader Error]:", source, sourceComponent ? sourceComponent.errorString() : "");
                             } else if (status === Loader.Ready) {
                                 console.log("[Settings PageLoader Ready]:", source);
+                                if (root.pendingScrollTarget) {
+                                    scrollTargetTimer.restart();
+                                }
                             }
                         }
 

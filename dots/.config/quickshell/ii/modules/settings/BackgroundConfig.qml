@@ -673,6 +673,17 @@ ContentPage {
                         Config.options.background.parallax.workspaceZoom = value / 100;
                     }
                 }
+                ConfigSwitch {
+                    buttonIcon: "lock"
+                    text: Translation.tr("Lock widget positions")
+                    checked: Config.options.background.parallax.lockWidgets
+                    onCheckedChanged: {
+                        Config.options.background.parallax.lockWidgets = checked;
+                    }
+                    StyledToolTip {
+                        text: Translation.tr("Keep desktop widgets fixed in place instead of moving with wallpaper parallax when switching workspaces.")
+                    }
+                }
             }
         }
 

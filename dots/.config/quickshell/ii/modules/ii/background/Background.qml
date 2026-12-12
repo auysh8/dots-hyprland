@@ -1066,11 +1066,12 @@ Variants {
                     return f / bgRoot.effectiveParallaxRatio;
                 }
                 readonly property bool locked: GlobalStates.screenLocked
+                readonly property bool widgetsLocked: locked || Config.options.background.parallax.lockWidgets
                 // mpvpaper draws a fixed surface with no parallax, so moving the
                 // widgets across it only looks like drift. Keep them pinned to
-                // their configured places while a live wallpaper is active.
-                x: (bgRoot.backgroundParallaxEnabled && !bgRoot.verticalParallax && !bgRoot.wallpaperIsVideo) ? (wallpaper.x * parallaxFactor * !locked) : 0
-                y: (bgRoot.backgroundParallaxEnabled && bgRoot.verticalParallax && !bgRoot.wallpaperIsVideo) ? (wallpaper.y * parallaxFactor * !locked) : 0
+                // their configured places while a live wallpaper is active or when locked.
+                x: (bgRoot.backgroundParallaxEnabled && !bgRoot.verticalParallax && !bgRoot.wallpaperIsVideo && !widgetsLocked) ? (wallpaper.x * parallaxFactor) : 0
+                y: (bgRoot.backgroundParallaxEnabled && bgRoot.verticalParallax && !bgRoot.wallpaperIsVideo && !widgetsLocked) ? (wallpaper.y * parallaxFactor) : 0
 
                 transitions: Transition {
                     PropertyAnimation {

@@ -349,6 +349,7 @@ Singleton {
                     property real workspaceZoom: 1.07 // Relative to wallpaper size
                     property bool enableSidebar: false
                     property real widgetsFactor: 1.2
+                    property bool lockWidgets: false
                 }
                 property JsonObject liveWallpaper: JsonObject {
                     property bool enable: true
