@@ -29,9 +29,24 @@ AbstractQuickPanel {
     readonly property real baseCellHeight: 56
 
     // Toggles
-    readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile","musicRecognition", "antiFlashbang"]
+    readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "screenRecord", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile","musicRecognition", "antiFlashbang"]
     readonly property int columns: Config.options.sidebar.quickToggles.android.columns
     readonly property list<var> toggles: Config.ready ? Config.options.sidebar.quickToggles.android.toggles : []
+
+    function migrateRecorderToggle() {
+        if (!Config.ready || Config.options.sidebar.quickToggles.android.recorderToggleMigrationDone) return;
+        const androidConfig = Config.options.sidebar.quickToggles.android;
+        if (!androidConfig.toggles.some(toggle => toggle?.type === "screenRecord")) {
+            androidConfig.toggles.push({ "size": 1, "type": "screenRecord" });
+        }
+        androidConfig.recorderToggleMigrationDone = true;
+    }
+
+    Component.onCompleted: migrateRecorderToggle()
+    Connections {
+        target: Config
+        function onReadyChanged() { root.migrateRecorderToggle() }
+    }
     readonly property list<var> toggleRows: toggleRowsForList(toggles)
     readonly property list<var> unusedToggles: {
         const types = availableToggleTypes.filter(type => !toggles.some(toggle => (toggle && toggle.type === type)))

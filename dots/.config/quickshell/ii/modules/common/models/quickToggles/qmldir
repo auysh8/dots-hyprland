@@ -17,3 +17,4 @@ OnScreenKeyboardToggle 1.0 OnScreenKeyboardToggle.qml
 PowerProfilesToggle 1.0 PowerProfilesToggle.qml
 QuickToggleModel 1.0 QuickToggleModel.qml
 ScreenSnipToggle 1.0 ScreenSnipToggle.qml
+ScreenRecordToggle 1.0 ScreenRecordToggle.qml

@@ -1,1 +1,1 @@
-terminal = "kitty"
+terminal = "kitty -d $HOME"

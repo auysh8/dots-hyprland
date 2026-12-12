@@ -168,19 +168,30 @@ Singleton {
         xhr.send();
     }
 
-    // High-accuracy Wi-Fi location via GeoClue (backed by BeaconDB)
+    // High-accuracy Wi-Fi location via GeoClue (backed by BeaconDB).
+    // where-am-i reports the coarse IP fix almost immediately and the much more
+    // accurate Wi-Fi fix a few seconds later, so listen long enough to hear it
+    // and keep the block with the best reported accuracy instead of the first.
     Process {
         id: geoclueLocator
         running: false
         command: [
             "python3", "-c",
-            'import subprocess, re\n' +
+            'import subprocess, re, json\n' +
             'try:\n' +
-            '    out = subprocess.check_output(["/usr/lib/geoclue-2.0/demos/where-am-i", "-t", "8"], stderr=subprocess.DEVNULL).decode()\n' +
-            '    lat = re.search(r"Latitude:\\s*([\\d\\.]+)°", out)\n' +
-            '    lon = re.search(r"Longitude:\\s*([\\d\\.]+)°", out)\n' +
-            '    if lat and lon:\n' +
-            '        print(f"{{\\"latitude\\":{lat.group(1)},\\"longitude\\":{lon.group(1)}}}")\n' +
+            '    out = subprocess.check_output(["/usr/lib/geoclue-2.0/demos/where-am-i", "-t", "30"], stderr=subprocess.DEVNULL).decode()\n' +
+            '    best = None\n' +
+            '    for block in out.split("New location:")[1:]:\n' +
+            '        lat = re.search(r"Latitude:\\s*([-\\d.]+)°", block)\n' +
+            '        lon = re.search(r"Longitude:\\s*([-\\d.]+)°", block)\n' +
+            '        acc = re.search(r"Accuracy:\\s*([\\d.]+)", block)\n' +
+            '        if not (lat and lon):\n' +
+            '            continue\n' +
+            '        acc_val = float(acc.group(1)) if acc else 1e12\n' +
+            '        if best is None or acc_val < best[2]:\n' +
+            '            best = (lat.group(1), lon.group(1), acc_val)\n' +
+            '    if best:\n' +
+            '        print(json.dumps({"latitude": float(best[0]), "longitude": float(best[1])}))\n' +
             'except Exception:\n' +
             '    pass\n'
         ]

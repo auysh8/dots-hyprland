@@ -11,6 +11,7 @@
 set -u
 
 CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/illogical-impulse/config.json"
+LIVE_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/live-wallpaper.sh"
 VIDEO_OPTS="no-audio loop hwdec=auto profile=fast scale=bilinear interpolation=no dither-depth=no deband=no panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
 
 is_video() {
@@ -71,7 +72,8 @@ case "$action" in
         ;;
 esac
 
-if [ -n "$target" ] && is_video "$target"; then
+if [ -n "$target" ] && is_video "$target" \
+        && "$LIVE_SCRIPT" is-active "$target" 2>/dev/null; then
     # Already playing the right video? Leave it alone to avoid a flicker.
     if pgrep -af mpvpaper 2>/dev/null | grep -qF -- "$target"; then
         exit 0
