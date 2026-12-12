@@ -58,7 +58,13 @@ Singleton {
     }
 
     onAllowedChanged: {
-        if (!root.allowed) root.playing = false;
+        if (!root.allowed) {
+            root.playing = false;
+        } else if (Wallpapers.videoRevealFrom.length > 0) {
+            // switchwall.sh only writes wallpaperPath after mpvpaper is already
+            // rendering, so mark playing immediately to avoid a static-frame reveal.
+            root.playing = true;
+        }
         syncTimer.restart();
     }
 

@@ -163,11 +163,16 @@ is_video() {
 }
 
 # Extract a representative mid-video frame as the display thumbnail. Skipped
-# when a thumbnail already exists, so slideshow ticks stay cheap.
+# when a crisp thumbnail already exists, so slideshow ticks stay cheap.
 video_thumbnail() {
     local imgpath="$1"
     local out="$THUMBNAIL_DIR/$(basename "$imgpath").jpg"
-    [ -s "$out" ] && return 0
+    if [ -s "$out" ]; then
+        local existing_w
+        existing_w="$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$out" 2>/dev/null)"
+        # Regenerate legacy 800px thumbnails so transitions and still fallbacks stay sharp.
+        [ -n "$existing_w" ] && [ "$existing_w" -ne 800 ] && return 0
+    fi
     local duration seek
     duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$imgpath" 2>/dev/null)"
     seek="$(awk -v d="${duration:-0}" 'BEGIN { printf "%.2f", d / 2 }' 2>/dev/null)"
@@ -178,13 +183,29 @@ video_thumbnail() {
     nice -n 10 ionice -c3 ffmpeg -y \
         "${seek_args[@]}" \
         -i "$imgpath" \
-        -vf "scale=800:-1:flags=fast_bilinear" \
+        -vf "scale='min(2560,iw)':-1:flags=lanczos" \
         -vframes 1 \
-        -q:v 5 \
+        -q:v 2 \
         "$out" >/dev/null 2>&1 || true
 }
 
+save_mpvpaper_position() {
+    rm -f /tmp/mpvpaper-last-pos
+    command -v socat >/dev/null 2>&1 || return 0
+    local sock reply ms
+    for sock in /tmp/mpvpaper-*.sock; do
+        [ -S "$sock" ] || continue
+        reply="$(printf '%s\n' '{"command":["get_property","playback-time"]}' | socat -t 0.2 - UNIX-CONNECT:"$sock" 2>/dev/null)"
+        ms="$(printf '%s' "$reply" | jq -r 'if (.data | type) == "number" then ((.data * 1000) | floor) else empty end' 2>/dev/null)"
+        if [ -n "$ms" ]; then
+            printf '%s\n' "$ms" > /tmp/mpvpaper-last-pos
+            return 0
+        fi
+    done
+}
+
 kill_existing_mpvpaper() {
+    save_mpvpaper_position
     # Match the process name, not the whole command line: any shell whose
     # arguments merely mention mpvpaper (including the one that called this
     # script) must not be killed.
@@ -413,10 +434,17 @@ switch() {
             local color_thumb="$CACHE_DIR/color_extraction_thumb.jpg"
             
             if is_video "$imgpath"; then
-                # Reuse the display thumbnail generated above (or make it now).
+                # Reuse the display thumbnail generated above (or make it now),
+                # then downscale to a small image for fast color extraction.
                 thumbnail="$THUMBNAIL_DIR/$(basename "$imgpath").jpg"
                 video_thumbnail "$imgpath"
-                cp "$thumbnail" "$color_thumb" 2>/dev/null || true
+                if [ -x "$SCRIPT_DIR/material-color-helper" ]; then
+                    nice -n 19 ionice -c3 "$SCRIPT_DIR/material-color-helper" thumbnail "$thumbnail" "$color_thumb" 256 85 2>/dev/null || cp "$thumbnail" "$color_thumb" 2>/dev/null || true
+                elif command -v convert &>/dev/null; then
+                    nice -n 19 ionice -c3 convert "$thumbnail" -resize 256x256\> -quality 85 "$color_thumb" 2>/dev/null || cp "$thumbnail" "$color_thumb" 2>/dev/null || true
+                else
+                    cp "$thumbnail" "$color_thumb" 2>/dev/null || true
+                fi
                 set_thumbnail_path "$thumbnail"
             else
                 # For static images: Resize to 256x256 BEFORE color extraction

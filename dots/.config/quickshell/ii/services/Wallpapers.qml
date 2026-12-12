@@ -54,7 +54,6 @@ Singleton {
     property list<string> wallpapers: [] // List of absolute file paths (without file://)
     readonly property bool thumbnailGenerationRunning: thumbgenProc.running
     property real thumbnailGenerationProgress: 0
-    property string previewPath: ""
     property string confirmedPath: ""
     // Still image the live-wallpaper reveal should transition from. Set by
     // apply() because the config path is already replaced by the time
@@ -73,15 +72,6 @@ Singleton {
     signal videoThumbnailsGenerated(directory: string)
 
     function load () {} // For forcing initialization
-
-    function startPreview(path) {
-        if (!path || path.length === 0) return;
-        root.previewPath = path;
-    }
-
-    function stopPreview() {
-        root.previewPath = "";
-    }
     
     function openFallbackPicker(darkMode = Appearance.m3colors.darkmode) {
         Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", darkMode ? "dark" : "light"]);
@@ -121,7 +111,11 @@ Singleton {
     function apply(path, darkMode = Appearance.m3colors.darkmode, keepSlideshow = false) {
         if (!path || path.length === 0) return;
         if (root.isVideoPath(path)) {
-            root.prepareVideoReveal();
+            if (path !== (Config.options?.background?.wallpaperPath ?? "")) {
+                root.prepareVideoReveal();
+            } else {
+                root.videoRevealFrom = "";
+            }
         } else {
             root.videoRevealFrom = "";
             root.confirmedPath = path;

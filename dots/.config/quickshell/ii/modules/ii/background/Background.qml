@@ -151,25 +151,31 @@ Variants {
         property string effectiveWallpaperPath: {
             if (GlobalStates.screenLocked && Config.options.background.lockWall !== "")
                 return Config.options.background.lockWall;
-            return Wallpapers.previewPath || Wallpapers.confirmedPath || Config.options.background.wallpaperPath;
+            return Wallpapers.confirmedPath || Config.options.background.wallpaperPath;
         }
         property bool wallpaperIsVideo: bgRoot.effectiveWallpaperPath.endsWith(".mp4") || bgRoot.effectiveWallpaperPath.endsWith(".webm") || bgRoot.effectiveWallpaperPath.endsWith(".mkv") || bgRoot.effectiveWallpaperPath.endsWith(".avi") || bgRoot.effectiveWallpaperPath.endsWith(".mov")
-        property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : bgRoot.effectiveWallpaperPath
         // Live wallpapers can be turned off entirely, or limited to AC power.
         readonly property bool liveWallpaperAllowed: (Config.options.background.liveWallpaper?.enable ?? true)
             && (!(Config.options.background.liveWallpaper?.onlyWhenCharging ?? false) || !Battery.available || Battery.isPluggedIn)
+        // Compute live-active state synchronously so handlers triggered during
+        // wallpaperIsVideo changes never see a stale liveWallpaperActive binding.
+        function isLiveWallpaperActiveNow() {
+            return bgRoot.wallpaperIsVideo && bgRoot.liveWallpaperAllowed
+                && (GlobalStates.screenLocked || LiveWallpaper.playing || Wallpapers.videoRevealFrom.length > 0);
+        }
         // True only when mpvpaper is actually drawing the video. Until then
         // (and whenever live playback is disabled) the still thumbnail stays
         // visible instead of a black surface.
         readonly property bool liveWallpaperActive: bgRoot.wallpaperIsVideo && bgRoot.liveWallpaperAllowed
-            && (GlobalStates.screenLocked || LiveWallpaper.playing)
+            && (GlobalStates.screenLocked || LiveWallpaper.playing || Wallpapers.videoRevealFrom.length > 0)
         onLiveWallpaperActiveChanged: {
-            if (!bgRoot.liveWallpaperActive) {
+            if (!bgRoot.liveWallpaperActive && bgRoot.videoRevealActive) {
                 transitionAnim.stop()
                 bgRoot.videoRevealActive = false
                 bgRoot.transitionProgress = 1.0
             }
         }
+        property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : bgRoot.effectiveWallpaperPath
         property bool wallpaperSafetyTriggered: {
             const enabled = Config.options.workSafety.enable.wallpaper;
             const sensitiveWallpaper = (CF.StringUtils.stringListContainsSubstring(wallpaperPath.toLowerCase(), Config.options.workSafety.triggerCondition.fileKeywords));
@@ -235,11 +241,85 @@ Variants {
         // target reveals the mpvpaper video underneath instead of black.
         readonly property var videoRevealShaders: ["wp_disc", "wp_fade", "wp_wipe", "wp_portal", "wp_iris_bloom", "wp_pixelate", "wp_stripes"]
         property bool videoRevealActive: false
+        property bool videoRevealHolding: false
+        property string lastVideoPath: ""
+        property string outgoingVideoPath: ""
+        readonly property bool outgoingIsLive: bgRoot.outgoingVideoPath.length > 0
+        property int outgoingVideoStartMs: 0
         property string currentShader: "magic"
         property string wallpaperAnimation: Config.options.background.wallpaperAnimation ?? "random"
         property real transitionCenterX: 0.5
         property real transitionCenterY: 0.5
         property real transitionDirection: 0.0
+
+        FileView {
+            id: mpvLastPosFile
+            path: "/tmp/mpvpaper-last-pos"
+            blockLoading: true
+        }
+
+        function readLastVideoPositionMs() {
+            mpvLastPosFile.reload();
+            const raw = (mpvLastPosFile.text() || "").trim();
+            const parsed = parseInt(raw, 10);
+            return (isNaN(parsed) || parsed < 0) ? 0 : parsed;
+        }
+
+        Timer {
+            id: outgoingVideoPosTimer
+            interval: 60
+            repeat: false
+            onTriggered: {
+                if (bgRoot.outgoingVideoPath.length === 0) return;
+                const pos = bgRoot.readLastVideoPositionMs();
+                bgRoot.outgoingVideoStartMs = pos;
+                if (outgoingVideoLoader.item) {
+                    outgoingVideoLoader.item.startPositionMs = pos;
+                }
+            }
+        }
+
+        Timer {
+            id: videoRevealHoldTimeout
+            interval: 4000
+            repeat: false
+            onTriggered: {
+                if (bgRoot.videoRevealHolding) {
+                    bgRoot.videoRevealHolding = false;
+                    bgRoot.outgoingVideoPath = "";
+                    previousWallpaper.source = "";
+                    bgRoot.previousWallpaperSource = "";
+                    Wallpapers.videoRevealFrom = "";
+                }
+            }
+        }
+
+        // Cover the transparent window immediately when switching away from a
+        // live wallpaper so killing the old mpvpaper and starting the new one
+        // happens behind the outgoing video instead of flashing/jumping first.
+        function beginVideoRevealHold(from) {
+            if (!from || from.length === 0) return;
+            bgRoot.previousWallpaperSource = from;
+            previousWallpaper.source = from;
+            bgRoot.outgoingVideoPath = bgRoot.effectiveWallpaperPath;
+            bgRoot.outgoingVideoStartMs = 0;
+            bgRoot.videoRevealHolding = true;
+            outgoingVideoPosTimer.restart();
+            videoRevealHoldTimeout.restart();
+        }
+
+        Connections {
+            target: Wallpapers
+            function onVideoRevealFromChanged() {
+                if (Wallpapers.videoRevealFrom.length > 0
+                    && bgRoot.wallpaperIsVideo
+                    && bgRoot.liveWallpaperActive
+                    && bgRoot.wallpaperAnimation !== ""
+                    && !bgRoot.videoRevealActive) {
+                    bgRoot.beginVideoRevealHold(Wallpapers.videoRevealFrom);
+                }
+            }
+        }
 
         Component.onCompleted: {
             // Publish screen dimensions to Wallpapers service for crop cache generation
@@ -249,6 +329,8 @@ Variants {
             // wallpaper.source is driven by _originalPath binding (bgRoot.wallpaperPath)
             bgRoot.currentWallpaperSource = bgRoot.wallpaperPath
             bgRoot.previousWallpaperSource = ""
+            bgRoot.lastVideoPath = bgRoot.wallpaperIsVideo ? bgRoot.effectiveWallpaperPath : ""
+            bgRoot.outgoingVideoPath = ""
             bgRoot.transitionProgress = 1.0
             if (bgRoot.wallpaperAnimation !== "") {
                 bgRoot.currentShader = bgRoot.wallpaperAnimation === "random"
@@ -289,16 +371,37 @@ Variants {
         }
 
         function startVideoReveal() {
-            if (bgRoot.wallpaperAnimation === "") return;
+            const wasHolding = bgRoot.videoRevealHolding;
+            bgRoot.videoRevealHolding = false;
+            videoRevealHoldTimeout.stop();
+            outgoingVideoPosTimer.stop();
+            if (bgRoot.wallpaperAnimation === "") {
+                bgRoot.outgoingVideoPath = "";
+                return;
+            }
             // Without live playback there is no mpvpaper surface to reveal;
             // treat the video like a normal still (its thumbnail).
-            if (!bgRoot.liveWallpaperActive) return;
+            if (!bgRoot.isLiveWallpaperActiveNow()) {
+                bgRoot.outgoingVideoPath = "";
+                return;
+            }
             const from = Wallpapers.videoRevealFrom;
-            if (!from || from.length === 0) return;
+            if (!from || from.length === 0) {
+                bgRoot.outgoingVideoPath = "";
+                return;
+            }
             bgRoot.previousWallpaperSource = from;
             previousWallpaper.source = from;
             bgRoot.currentWallpaperSource = from;
             bgRoot.videoRevealActive = true;
+            if (!wasHolding) {
+                const prevVideo = (bgRoot.lastVideoPath.length > 0 && bgRoot.lastVideoPath !== bgRoot.effectiveWallpaperPath)
+                    ? bgRoot.lastVideoPath
+                    : "";
+                bgRoot.outgoingVideoPath = prevVideo;
+                bgRoot.outgoingVideoStartMs = prevVideo.length > 0 ? bgRoot.readLastVideoPositionMs() : 0;
+            }
+            bgRoot.lastVideoPath = bgRoot.effectiveWallpaperPath;
             // Only alpha-preserving shaders can reveal the layer below.
             const safeShaders = bgRoot.videoRevealShaders;
             const chosen = bgRoot.wallpaperAnimation === "random"
@@ -308,7 +411,13 @@ Variants {
             bgRoot.pickTransitionOrigin();
             transitionAnim.stop();
             bgRoot.transitionProgress = 0.0;
-            if (previousWallpaper.status === Image.Ready) {
+            if (bgRoot.outgoingVideoPath.length > 0) {
+                if (outgoingVideoLoader.item && outgoingVideoLoader.item.videoReady) {
+                    transitionAnim.restart();
+                } else {
+                    transitionSafetyTimer.restart();
+                }
+            } else if (previousWallpaper.status === Image.Ready) {
                 transitionAnim.restart();
             } else {
                 transitionSafetyTimer.restart();
@@ -321,26 +430,40 @@ Variants {
             // that switchwall.sh writes after mpvpaper starts rendering, so
             // later thumbnailPath writes must not restart it.
             if (bgRoot.videoRevealActive) {
-                if (bgRoot.wallpaperIsVideo && bgRoot.liveWallpaperActive) return;
+                if (bgRoot.wallpaperIsVideo && bgRoot.isLiveWallpaperActiveNow()) return;
                 // A static wallpaper (or a video with live playback now off)
                 // was chosen mid-reveal; cancel the reveal so the still shows.
                 transitionAnim.stop();
                 bgRoot.videoRevealActive = false;
+                bgRoot.videoRevealHolding = false;
+                videoRevealHoldTimeout.stop();
+                outgoingVideoPosTimer.stop();
+                bgRoot.outgoingVideoPath = "";
                 Wallpapers.videoRevealFrom = "";
             }
-            if (bgRoot.wallpaperIsVideo && bgRoot.liveWallpaperActive) {
+            if (bgRoot.wallpaperIsVideo && bgRoot.isLiveWallpaperActiveNow()) {
                 if (Wallpapers.videoRevealFrom.length > 0 && bgRoot.wallpaperAnimation !== "") {
                     bgRoot.startVideoReveal();
                     return;
                 }
+                bgRoot.videoRevealHolding = false;
+                videoRevealHoldTimeout.stop();
+                outgoingVideoPosTimer.stop();
                 Wallpapers.videoRevealFrom = "";
                 // Video applied without a captured still (e.g. from the CLI):
                 // there is nothing to blend from, just show it.
                 previousWallpaper.source = "";
                 bgRoot.previousWallpaperSource = "";
+                bgRoot.outgoingVideoPath = "";
+                bgRoot.lastVideoPath = bgRoot.effectiveWallpaperPath;
                 bgRoot.currentWallpaperSource = wallpaperPath;
                 bgRoot.transitionProgress = 1.0;
                 return;
+            }
+            if (bgRoot.videoRevealHolding) {
+                bgRoot.videoRevealHolding = false;
+                videoRevealHoldTimeout.stop();
+                outgoingVideoPosTimer.stop();
             }
             if (bgRoot.wallpaperIsVideo) {
                 // Live playback is off (disabled or on battery): show the
@@ -350,19 +473,33 @@ Variants {
             }
             if (wallpaperSafetyTriggered) {
                 previousWallpaper.source = ""
+                bgRoot.outgoingVideoPath = ""
+                bgRoot.lastVideoPath = ""
                 // wallpaper.source is driven by _originalPath binding — safety path handled by _originalPath returning ""
                 bgRoot.transitionProgress = 1.0
                 return
             }
             if (bgRoot.wallpaperAnimation === "") {
                 // wallpaper.source auto-updates via _originalPath → bgRoot.wallpaperPath binding
+                bgRoot.outgoingVideoPath = ""
+                bgRoot.lastVideoPath = bgRoot.wallpaperIsVideo ? bgRoot.effectiveWallpaperPath : ""
                 bgRoot.currentWallpaperSource = wallpaperPath
                 return
             }
 
             // When leaving a live wallpaper there is no Quickshell image to
-            // blend from, so use the extracted video frame instead of failing
-            // to load the .mp4 as an image.
+            // blend from, so use the extracted video frame as fallback and
+            // animate the outgoing video via OutgoingVideoLayer.
+            const prevVideo = (!bgRoot.wallpaperIsVideo && bgRoot.lastVideoPath.length > 0)
+                ? bgRoot.lastVideoPath
+                : "";
+            bgRoot.outgoingVideoPath = prevVideo;
+            bgRoot.outgoingVideoStartMs = 0;
+            if (prevVideo.length > 0) {
+                outgoingVideoPosTimer.restart();
+            }
+            bgRoot.lastVideoPath = bgRoot.wallpaperIsVideo ? bgRoot.effectiveWallpaperPath : "";
+
             let fromSource = bgRoot.currentWallpaperSource;
             if (Wallpapers.isVideoPath(fromSource)) {
                 const videoThumb = Config.options?.background?.thumbnailPath ?? "";
@@ -381,7 +518,9 @@ Variants {
             bgRoot.pickTransitionOrigin();
 
             bgRoot.transitionProgress = 0.0
-            if (wallpaper.status === Image.Ready) {
+            if (prevVideo.length > 0) {
+                transitionSafetyTimer.restart()
+            } else if (wallpaper.status === Image.Ready) {
                 transitionAnim.restart()
             } else {
                 transitionSafetyTimer.restart()
@@ -456,6 +595,10 @@ Variants {
             onFinished: {
                 previousWallpaper.source = ""
                 bgRoot.previousWallpaperSource = ""
+                bgRoot.outgoingVideoPath = ""
+                bgRoot.videoRevealHolding = false
+                videoRevealHoldTimeout.stop()
+                outgoingVideoPosTimer.stop()
                 bgRoot.transitionProgress = 1.0
                 // Remember the video path so a later switch back to a static
                 // wallpaper can transition from the extracted frame.
@@ -467,7 +610,7 @@ Variants {
 
         Timer {
             id: transitionSafetyTimer
-            interval: 500
+            interval: 300
             repeat: false
             onTriggered: {
                 if (bgRoot.transitionProgress === 0.0) {
@@ -563,7 +706,10 @@ Variants {
 
             Image {
                 id: previousWallpaper
-                anchors.fill: wallpaper
+                x: bgRoot.outgoingIsLive ? 0 : wallpaper.x
+                y: bgRoot.outgoingIsLive ? 0 : wallpaper.y
+                width: bgRoot.outgoingIsLive ? parent.width : wallpaper.width
+                height: bgRoot.outgoingIsLive ? parent.height : wallpaper.height
                 fillMode: Image.PreserveAspectCrop
                 cache: false
                 smooth: true
@@ -571,9 +717,10 @@ Variants {
                 asynchronous: false
                 layer.enabled: true
                 visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled && previousWallpaper.source != ""
-                    && (bgRoot.videoRevealActive
-                        ? bgRoot.transitionProgress >= 1.0
-                        : (bgRoot.wallpaperAnimation !== "" && bgRoot.transitionProgress < 1.0))
+                    && (bgRoot.videoRevealHolding
+                        || (bgRoot.videoRevealActive
+                            ? bgRoot.transitionProgress >= 1.0
+                            : (bgRoot.wallpaperAnimation !== "" && bgRoot.transitionProgress < 1.0)))
                 opacity: (status === Image.Ready) ? 1 : 0
             }
 
@@ -589,11 +736,15 @@ Variants {
                 asynchronous: true
                 onStatusChanged: {
                     if (status === Image.Ready) {
-                        transitionSafetyTimer.stop()
                         // Update portrait detection for vertical parallax using QML's intrinsic image size
                         bgRoot.wallpaperIsPortrait = (implicitHeight > implicitWidth)
-                        if (bgRoot.transitionProgress === 0.0) {
-                            transitionAnim.restart()
+                        const waitingForOutgoingVideo = bgRoot.outgoingVideoPath.length > 0
+                            && !(outgoingVideoLoader.item && outgoingVideoLoader.item.videoReady)
+                        if (!waitingForOutgoingVideo) {
+                            transitionSafetyTimer.stop()
+                            if (bgRoot.transitionProgress === 0.0) {
+                                transitionAnim.restart()
+                            }
                         }
                     } else if (status === Image.Error && !_cropFailed && _cropPath.length > 0 && _originalPath.length > 0) {
                         // Crop not generated yet (e.g. the zoom slider changed
@@ -681,6 +832,37 @@ Variants {
             }
 
 
+            // Temporary QtMultimedia video layer used as the "old" side of a
+            // transition when leaving a live wallpaper so both videos animate
+            // smoothly during the shader wipe, then unloads immediately after.
+            Loader {
+                id: outgoingVideoLoader
+                anchors.fill: parent
+                active: bgRoot.outgoingVideoPath.length > 0 && (bgRoot.videoRevealHolding || bgRoot.transitionProgress < 1.0)
+                visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled
+                opacity: bgRoot.videoRevealHolding ? 1 : 0
+                source: active ? Qt.resolvedUrl("OutgoingVideoLayer.qml") : ""
+                onLoaded: {
+                    if (item) {
+                        item.videoPath = bgRoot.outgoingVideoPath;
+                        item.startPositionMs = bgRoot.outgoingVideoStartMs;
+                        item.fallbackImage = bgRoot.previousWallpaperSource;
+                    }
+                }
+            }
+
+            Connections {
+                target: outgoingVideoLoader.item
+                function onVideoReadyChanged() {
+                    if (outgoingVideoLoader.item && outgoingVideoLoader.item.videoReady
+                        && bgRoot.transitionProgress === 0.0
+                        && (bgRoot.videoRevealActive || wallpaper.status === Image.Ready)) {
+                        transitionSafetyTimer.stop();
+                        transitionAnim.restart();
+                    }
+                }
+            }
+
             // Fully transparent texture used as the "new" side of a live
             // wallpaper reveal. Blending the old wallpaper into this reveals
             // the mpvpaper surface below the (transparent) Quickshell window.
@@ -692,9 +874,24 @@ Variants {
                 color: "transparent"
             }
 
+            // Screen-aligned crop of the parallaxed static wallpaper used as the
+            // "new" side when transitioning away from a 1:1 mpvpaper live wallpaper.
+            ShaderEffectSource {
+                id: wallpaperViewportSource
+                visible: false
+                sourceItem: (bgRoot.outgoingIsLive && !bgRoot.videoRevealActive && bgRoot.transitionProgress < 1.0)
+                    ? wallpaper
+                    : null
+                sourceRect: Qt.rect(-wallpaper.x, -wallpaper.y, parent.width, parent.height)
+                live: true
+            }
+
             ShaderEffect {
                 id: transitionEffect
-                anchors.fill: wallpaper
+                x: bgRoot.outgoingIsLive ? 0 : wallpaper.x
+                y: bgRoot.outgoingIsLive ? 0 : wallpaper.y
+                width: bgRoot.outgoingIsLive ? parent.width : wallpaper.width
+                height: bgRoot.outgoingIsLive ? parent.height : wallpaper.height
                 layer.enabled: blurLoader.active
                 visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled
                     && bgRoot.wallpaperAnimation !== "" && bgRoot.transitionProgress < 1.0
@@ -702,10 +899,14 @@ Variants {
                         ? previousWallpaper.status === Image.Ready
                         : wallpaper.status === Image.Ready)
 
-                property var fromImage: previousWallpaper
-                property var toImage: bgRoot.videoRevealActive ? videoRevealTransparentSource : wallpaper
-                property var source1: previousWallpaper
-                property var source2: bgRoot.videoRevealActive ? videoRevealTransparentSource : wallpaper
+                property var fromImage: (outgoingVideoLoader.status === Loader.Ready && outgoingVideoLoader.item)
+                    ? outgoingVideoLoader.item
+                    : previousWallpaper
+                property var toImage: bgRoot.videoRevealActive
+                    ? videoRevealTransparentSource
+                    : (bgRoot.outgoingIsLive ? wallpaperViewportSource : wallpaper)
+                property var source1: fromImage
+                property var source2: toImage
                 property real time: 0.0
                 property real progress: bgRoot.transitionProgress
                 property real aspectX: width / height

@@ -257,18 +257,6 @@ ContentPage {
                 }
 
                 ConfigSwitch {
-                    buttonIcon: "preview"
-                    text: Translation.tr("Preview wallpaper")
-                    checked: Config.options.background.enableWallpaperPreview
-                    onCheckedChanged: {
-                        Config.options.background.enableWallpaperPreview = checked;
-                    }
-                    StyledToolTip {
-                        text: Translation.tr("Temporarily show wallpaper preview on desktop when hovering in the wallpaper picker")
-                    }
-                }
-
-                ConfigSwitch {
                     buttonIcon: "blur_on"
                     text: Translation.tr("Blur wall")
                     checked: Config.options.background.showBlur
