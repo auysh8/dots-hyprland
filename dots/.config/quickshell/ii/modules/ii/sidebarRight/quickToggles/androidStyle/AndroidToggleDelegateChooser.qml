@@ -388,4 +388,24 @@ DelegateChooser {
         cellSpacing: root.spacing
         cellSize: modelData.size
     } }
+
+    DelegateChoice { roleValue: "screenRecord"; AndroidScreenRecordToggle {
+        required property int index
+        required property var modelData
+        buttonIndex: root.startingIndex + index
+        buttonData: modelData
+        editMode: root.editMode
+        dragIndex: root.dragIndex
+        dragType: root.dragType
+        hideWhileDragging: root.hideWhileDragging
+        dragCursorX: root.dragCursorX
+        dragCursorY: root.dragCursorY
+        dragPressOffsetX: root.dragPressOffsetX
+        dragPressOffsetY: root.dragPressOffsetY
+        expandedSize: modelData.size > 1
+        baseCellWidth: root.baseCellWidth
+        baseCellHeight: root.baseCellHeight
+        cellSpacing: root.spacing
+        cellSize: modelData.size
+    } }
 }

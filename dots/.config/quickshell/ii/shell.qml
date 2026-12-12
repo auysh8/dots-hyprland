@@ -56,6 +56,7 @@ ShellRoot {
         ConflictKiller.load()
         Cliphist.refresh()
         Wallpapers.load()
+        LiveWallpaper.sync()
         Updates.load()
         DownloadService.load()
         CavaService.load()

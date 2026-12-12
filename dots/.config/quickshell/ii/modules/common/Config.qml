@@ -350,6 +350,10 @@ Singleton {
                     property bool enableSidebar: false
                     property real widgetsFactor: 1.2
                 }
+                property JsonObject liveWallpaper: JsonObject {
+                    property bool enable: true
+                    property bool onlyWhenCharging: false
+                }
             }
 
             property JsonObject bar: JsonObject {
@@ -681,13 +685,15 @@ Singleton {
                     property string style: "android" // Options: classic, android
                     property JsonObject android: JsonObject {
                         property int columns: 5
+                        property bool recorderToggleMigrationDone: false
                         property list<var> toggles: [
                             { "size": 2, "type": "network" },
                             { "size": 2, "type": "bluetooth"  },
                             { "size": 1, "type": "idleInhibitor" },
                             { "size": 1, "type": "mic" },
                             { "size": 2, "type": "audio" },
-                            { "size": 2, "type": "nightLight" }
+                            { "size": 2, "type": "nightLight" },
+                            { "size": 1, "type": "screenRecord" }
                         ]
                     }
                 }

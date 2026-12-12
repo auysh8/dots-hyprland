@@ -26,9 +26,13 @@ Singleton {
     property real lastRequestAt: 0
 
     readonly property string displayText: {
+        // When AI generation is off, always show the user's static quote.
+        // A persisted AI quote must not override it.
+        if (!enabled)
+            return staticText;
         if (generatedText.length > 0)
             return generatedText;
-        if (enabled && generating)
+        if (generating)
             return "…";
         return staticText;
     }
@@ -41,6 +45,7 @@ Singleton {
         result = result.replace(/^["'“”]+|["'“”]+$/g, "").trim();
         // Never surface API/error output as a quote.
         if (result.length === 0
+                || result.includes("<")
                 || result.startsWith("{")
                 || /\*\*Error|Error [0-9]|"error"|API key not valid/i.test(result))
             return "";
@@ -87,8 +92,13 @@ Singleton {
         if (!Persistent.ready)
             return;
         const stored = Persistent.states.backgroundQuote.text ?? "";
-        if (stored.length > 0)
-            root.generatedText = stored;
+        if (enabled && stored.length > 0) {
+            const cleaned = root.cleanQuote(stored);
+            if (cleaned.length > 0)
+                root.generatedText = cleaned;
+        } else {
+            root.generatedText = "";
+        }
         root.generate(false);
     }
 

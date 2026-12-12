@@ -598,6 +598,37 @@ ContentPage {
         }
 
         ContentSection {
+            icon: "video_library"
+            shape: MaterialShape.Shape.Cookie9Sided
+            title: Translation.tr("Live wallpaper")
+
+            ConfigSwitch {
+                buttonIcon: "videocam"
+                text: Translation.tr("Enable live wallpaper")
+                checked: Config.options.background.liveWallpaper.enable
+                onCheckedChanged: {
+                    Config.options.background.liveWallpaper.enable = checked;
+                }
+                StyledToolTip {
+                    text: Translation.tr("Play video wallpapers. When off, the video's still frame is shown instead.")
+                }
+            }
+
+            ConfigSwitch {
+                buttonIcon: "battery_charging_full"
+                text: Translation.tr("Only when charging")
+                enabled: Config.options.background.liveWallpaper.enable
+                checked: Config.options.background.liveWallpaper.onlyWhenCharging
+                onCheckedChanged: {
+                    Config.options.background.liveWallpaper.onlyWhenCharging = checked;
+                }
+                StyledToolTip {
+                    text: Translation.tr("Play the live wallpaper only while the laptop is plugged in. On battery, the still frame is shown instead.")
+                }
+            }
+        }
+
+        ContentSection {
             icon: "sync_alt"
             shape: MaterialShape.Shape.SemiCircle
             title: Translation.tr("Parallax")

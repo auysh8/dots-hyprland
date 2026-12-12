@@ -155,6 +155,21 @@ Variants {
         }
         property bool wallpaperIsVideo: bgRoot.effectiveWallpaperPath.endsWith(".mp4") || bgRoot.effectiveWallpaperPath.endsWith(".webm") || bgRoot.effectiveWallpaperPath.endsWith(".mkv") || bgRoot.effectiveWallpaperPath.endsWith(".avi") || bgRoot.effectiveWallpaperPath.endsWith(".mov")
         property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : bgRoot.effectiveWallpaperPath
+        // Live wallpapers can be turned off entirely, or limited to AC power.
+        readonly property bool liveWallpaperAllowed: (Config.options.background.liveWallpaper?.enable ?? true)
+            && (!(Config.options.background.liveWallpaper?.onlyWhenCharging ?? false) || !Battery.available || Battery.isPluggedIn)
+        // True only when mpvpaper is actually drawing the video. Until then
+        // (and whenever live playback is disabled) the still thumbnail stays
+        // visible instead of a black surface.
+        readonly property bool liveWallpaperActive: bgRoot.wallpaperIsVideo && bgRoot.liveWallpaperAllowed
+            && (GlobalStates.screenLocked || LiveWallpaper.playing)
+        onLiveWallpaperActiveChanged: {
+            if (!bgRoot.liveWallpaperActive) {
+                transitionAnim.stop()
+                bgRoot.videoRevealActive = false
+                bgRoot.transitionProgress = 1.0
+            }
+        }
         property bool wallpaperSafetyTriggered: {
             const enabled = Config.options.workSafety.enable.wallpaper;
             const sensitiveWallpaper = (CF.StringUtils.stringListContainsSubstring(wallpaperPath.toLowerCase(), Config.options.workSafety.triggerCondition.fileKeywords));
@@ -275,6 +290,9 @@ Variants {
 
         function startVideoReveal() {
             if (bgRoot.wallpaperAnimation === "") return;
+            // Without live playback there is no mpvpaper surface to reveal;
+            // treat the video like a normal still (its thumbnail).
+            if (!bgRoot.liveWallpaperActive) return;
             const from = Wallpapers.videoRevealFrom;
             if (!from || from.length === 0) return;
             bgRoot.previousWallpaperSource = from;
@@ -303,14 +321,14 @@ Variants {
             // that switchwall.sh writes after mpvpaper starts rendering, so
             // later thumbnailPath writes must not restart it.
             if (bgRoot.videoRevealActive) {
-                if (bgRoot.wallpaperIsVideo) return;
-                // A static wallpaper was chosen mid-reveal; cancel the reveal
-                // and run the normal static transition instead.
+                if (bgRoot.wallpaperIsVideo && bgRoot.liveWallpaperActive) return;
+                // A static wallpaper (or a video with live playback now off)
+                // was chosen mid-reveal; cancel the reveal so the still shows.
                 transitionAnim.stop();
                 bgRoot.videoRevealActive = false;
                 Wallpapers.videoRevealFrom = "";
             }
-            if (bgRoot.wallpaperIsVideo) {
+            if (bgRoot.wallpaperIsVideo && bgRoot.liveWallpaperActive) {
                 if (Wallpapers.videoRevealFrom.length > 0 && bgRoot.wallpaperAnimation !== "") {
                     bgRoot.startVideoReveal();
                     return;
@@ -323,6 +341,12 @@ Variants {
                 bgRoot.currentWallpaperSource = wallpaperPath;
                 bgRoot.transitionProgress = 1.0;
                 return;
+            }
+            if (bgRoot.wallpaperIsVideo) {
+                // Live playback is off (disabled or on battery): show the
+                // still thumbnail through the normal static transition instead
+                // of leaving a transparent/black surface.
+                Wallpapers.videoRevealFrom = "";
             }
             if (wallpaperSafetyTriggered) {
                 previousWallpaper.source = ""
@@ -558,7 +582,7 @@ Variants {
                 id: wallpaper
                 visible: opacity > 0 && !blurLoader.active && !bgRoot.centeredWallpaperEnabled
                     && (bgRoot.wallpaperAnimation === "" || bgRoot.transitionProgress >= 1.0)
-                opacity: (status === Image.Ready && !bgRoot.wallpaperIsVideo) ? 1 : 0
+                opacity: (status === Image.Ready && (!bgRoot.wallpaperIsVideo || !bgRoot.liveWallpaperActive)) ? 1 : 0
                 cache: false
                 smooth: true
                 mipmap: true
@@ -571,8 +595,10 @@ Variants {
                         if (bgRoot.transitionProgress === 0.0) {
                             transitionAnim.restart()
                         }
-                    } else if (status === Image.Error && !_cropFailed && source === _cropPath && _originalPath.length > 0) {
-                        // Crop not generated yet — fall back to original via binding
+                    } else if (status === Image.Error && !_cropFailed && _cropPath.length > 0 && _originalPath.length > 0) {
+                        // Crop not generated yet (e.g. the zoom slider changed
+                        // the requested resolution) — fall back to the original
+                        // instead of leaving the wallpaper invisible (black).
                         _cropFailed = true
                     }
                 }
@@ -634,6 +660,8 @@ Variants {
                 property string _cropPath: _originalPath.length > 0
                     ? Wallpapers.getCachedCropPath(_originalPath, Math.ceil(bgRoot.scaledWallpaperWidth), Math.ceil(bgRoot.scaledWallpaperHeight))
                     : ""
+                // Retry the cached crop when the required resolution changes.
+                on_CropPathChanged: _cropFailed = false
                 source: (!_cropFailed && _cropPath.length > 0) ? _cropPath : _originalPath
                 fillMode: Image.PreserveAspectCrop
                 Behavior on x {
