@@ -57,8 +57,6 @@ MouseArea {
                     GlobalStates.wallpaperSelectorOpen = false;
                 });
             } else {
-                if (Config.options.background.enableWallpaperPreview)
-                    Wallpapers.stopPreview();
                 Wallpapers.select(filePath, root.useDarkMode);
             }
             filterField.text = "";
@@ -402,11 +400,6 @@ MouseArea {
                         function moveSelection(delta) {
                             currentIndex = Math.max(0, Math.min(grid.model.count - 1, currentIndex + delta));
                             positionViewAtIndex(currentIndex, GridView.Contain);
-                            const filePath = grid.model.get(currentIndex, "filePath");
-                            const isDir = grid.model.get(currentIndex, "fileIsDir");
-                            if (!isDir && filePath && !Wallpapers.isVideoPath(filePath) && Config.options.background.enableWallpaperPreview && GlobalStates.wallpaperSelectorTarget !== "lockWall") {
-                                Wallpapers.startPreview(filePath);
-                            }
                         }
 
                         function activateCurrent() {
@@ -427,9 +420,6 @@ MouseArea {
 
                             onEntered: {
                                 grid.currentIndex = index;
-                                if (!fileModelData.fileIsDir && !Wallpapers.isVideoPath(fileModelData.filePath) && Config.options.background.enableWallpaperPreview && GlobalStates.wallpaperSelectorTarget !== "lockWall") {
-                                    Wallpapers.startPreview(fileModelData.filePath);
-                                }
                             }
 
                             onActivated: {

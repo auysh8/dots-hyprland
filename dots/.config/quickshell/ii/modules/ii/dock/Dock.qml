@@ -130,6 +130,10 @@ Scope { // Scope
                                     iconSize: Appearance.font.pixelSize.larger
                                     color: root.pinned ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
                                 }
+                                DockTooltip {
+                                    text: root.pinned ? Translation.tr("Unpin dock") : Translation.tr("Pin dock")
+                                    show: pinButton.hovered
+                                }
                             }
                             DockApps {
                                 id: dockApps
@@ -187,6 +191,10 @@ Scope { // Scope
                                     iconSize: Appearance.font.pixelSize.larger
                                     text: "apps"
                                     color: GlobalStates.appDrawerOpen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                                }
+                                DockTooltip {
+                                    text: Translation.tr("Applications")
+                                    show: dockAppDrawerButton.hovered && !GlobalStates.appDrawerOpen
                                 }
                             }
                         }

@@ -1,3 +1,4 @@
 module qs.modules.settings
 SettingsContent 1.0 SettingsContent.qml
+SettingsSearchBar 1.0 SettingsSearchBar.qml
 SettingsWindow 1.0 SettingsWindow.qml

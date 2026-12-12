@@ -8,12 +8,13 @@ import Qt5Compat.GraphicalEffects
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.ii.overlay
 
 StyledOverlayWidget {
     id: root
-    minimumWidth: 300
+    minimumWidth: 360
     minimumHeight: 200
     property list<var> resources: [
         {
@@ -38,6 +39,11 @@ StyledOverlayWidget {
             "icon": "wifi", // Ensure "wifi" icon exists in your icon set or use a standard one
             "name": Translation.tr("Network"),
             "type": "network"
+        },
+        {
+            "icon": "water_drop",
+            "name": Translation.tr("Liquid"),
+            "type": "liquid"
         },
     ]
 
@@ -73,21 +79,74 @@ StyledOverlayWidget {
             }
 
             StackLayout {
-                currentIndex: root.resources[tabBar.currentIndex]?.type === "network" ? 1 : 0
+                currentIndex: {
+                    const type = root.resources[tabBar.currentIndex]?.type;
+                    if (type === "network") return 1;
+                    if (type === "liquid") return 2;
+                    return 0;
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
                 ResourceSummary {
                     Layout.margins: 8
-                    // Safe fallback for when we are on the Network tab (which has no history)
-                    history: (root.resources[tabBar.currentIndex]?.type === "network") 
-                             ? [0.0] 
-                             : (root.resources[tabBar.currentIndex]?.history ?? [0.0])
+                    // Safe fallback for when we are on non-history tabs
+                    history: root.resources[tabBar.currentIndex]?.history ?? [0.0]
                     maxAvailableString: root.resources[tabBar.currentIndex]?.maxAvailableString ?? "--"
                 }
 
                 NetworkSummary {
                     Layout.margins: 8
+                }
+
+                RowLayout {
+                    spacing: 10
+                    Layout.margins: 8
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    LiquidMetricCard {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        iconName: "memory"
+                        valueText: `${Math.round(ResourceUsage.cpuUsage * 100)}%`
+                        supportingText: Translation.tr("CPU")
+                        level: ResourceUsage.cpuUsage
+                        active: root.visible
+                        shapeColor: Appearance.colors.colPrimaryContainer
+                        liquidColor: ColorUtils.applyAlpha(Appearance.colors.colPrimary, 0.55)
+                        contentColor: Appearance.colors.colOnPrimaryContainer
+                    }
+
+                    LiquidMetricCard {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        iconName: "memory_alt"
+                        valueText: `${Math.round(ResourceUsage.memoryUsedPercentage * 100)}%`
+                        supportingText: ResourceUsage.maxAvailableMemoryString
+                        level: ResourceUsage.memoryUsedPercentage
+                        active: root.visible
+                        shapeColor: Appearance.colors.colSecondaryContainer
+                        liquidColor: ColorUtils.applyAlpha(Appearance.colors.colSecondary, 0.55)
+                        contentColor: Appearance.colors.colOnSecondaryContainer
+                    }
+
+                    LiquidMetricCard {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        iconName: Battery.available ? (Battery.isCharging ? "battery_charging_full" : "battery_full") : "hard_drive"
+                        valueText: Battery.available
+                            ? `${Math.round(Battery.percentage * 100)}%`
+                            : `${Math.round(ResourceUsage.diskUsedPercentage * 100)}%`
+                        supportingText: Battery.available
+                            ? (Battery.isCharging ? Translation.tr("Charging") : Translation.tr("Battery"))
+                            : Translation.tr("Disk")
+                        level: Battery.available ? Battery.percentage : ResourceUsage.diskUsedPercentage
+                        active: root.visible
+                        shapeColor: Appearance.colors.colTertiaryContainer
+                        liquidColor: ColorUtils.applyAlpha(Appearance.colors.colTertiary, 0.55)
+                        contentColor: Appearance.colors.colOnTertiaryContainer
+                    }
                 }
             }
         }

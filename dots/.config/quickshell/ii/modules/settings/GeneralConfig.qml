@@ -17,6 +17,64 @@ ContentPage {
     }
 
     ContentSection {
+        icon: "palette"
+        title: Translation.tr("Icon theme")
+
+        ConfigComboBox {
+            Layout.fillWidth: true
+            buttonIcon: "apps"
+            text: Translation.tr("Icon theme")
+            model: SystemAppearance.toOptions(SystemAppearance.iconThemes)
+            currentValue: Config.options.appearance.icons.theme
+            onSelected: newValue => {
+                if (Config.options.appearance.icons.theme === newValue) return;
+                Config.options.appearance.icons.theme = newValue;
+                SystemAppearance.applyIconScheme();
+            }
+        }
+        ConfigSwitch {
+            buttonIcon: "brightness_6"
+            text: Translation.tr("Follow color scheme")
+            checked: Config.options.appearance.icons.followScheme
+            onCheckedChanged: {
+                if (Config.options.appearance.icons.followScheme === checked) return;
+                Config.options.appearance.icons.followScheme = checked;
+                SystemAppearance.applyIconScheme();
+            }
+        }
+        ConfigSwitch {
+            buttonIcon: "palette"
+            text: Translation.tr("Dynamic accent colors")
+            checked: Config.options.appearance.icons.dynamicColor
+            enabled: SystemAppearance.iconCapability() !== "none"
+            onCheckedChanged: {
+                if (Config.options.appearance.icons.dynamicColor === checked) return;
+                Config.options.appearance.icons.dynamicColor = checked;
+                SystemAppearance.applyIconScheme();
+            }
+        }
+        ConfigSwitch {
+            buttonIcon: "shield"
+            text: Translation.tr("Prevent Breeze override")
+            checked: Config.options.appearance.icons.preventBreezeOverride
+            onCheckedChanged: {
+                if (Config.options.appearance.icons.preventBreezeOverride === checked) return;
+                Config.options.appearance.icons.preventBreezeOverride = checked;
+                SystemAppearance.applyIconScheme();
+            }
+        }
+        RippleButtonWithIcon {
+            Layout.fillWidth: true
+            materialIcon: "restart_alt"
+            mainText: Translation.tr("Restore KDE icon settings")
+            onClicked: {
+                Config.options.appearance.icons.preventBreezeOverride = false;
+                SystemAppearance.restoreKdeIcons();
+            }
+        }
+    }
+
+    ContentSection {
         icon: "volume_up"
         title: Translation.tr("Audio")
 

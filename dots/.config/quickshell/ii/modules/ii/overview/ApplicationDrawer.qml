@@ -898,7 +898,7 @@ FocusScope {
 
                                                     IconImage {
                                                         anchors.centerIn: parent
-                                                        source: Quickshell.iconPath(modelData.icon, "application-x-executable")
+                                                        source: SystemAppearance.iconPath(modelData.icon, "application-x-executable")
                                                         implicitSize: root.iconSize
                                                     }
                                                 }
@@ -1118,7 +1118,7 @@ FocusScope {
                     spacing: 12
 
                     IconImage {
-                        source: root.uninstallApp ? Quickshell.iconPath(root.uninstallApp.icon, "application-x-executable") : ""
+                        source: root.uninstallApp ? SystemAppearance.iconPath(root.uninstallApp.icon, "application-x-executable") : ""
                         width: 44
                         height: 44
                         visible: source != ""

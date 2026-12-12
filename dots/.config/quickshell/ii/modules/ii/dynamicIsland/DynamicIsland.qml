@@ -587,8 +587,8 @@ Scope {
                     // Media (Album Art on left, Visualizer on right): 140
                     property real dynamicMediaWidth: 140
                     
-                    // Idle Time only: clockMetrics + padding (32)
-                    property real dynamicIdleWidth: Math.max(clockMetrics.advanceWidth + 32, 80)
+                    // Idle Time only: clockMetrics + padding (64), min 128
+                    property real dynamicIdleWidth: Math.max(clockMetrics.advanceWidth + 64, 128)
                     
                     property real collapsedWidth: islandContainer.hasMedia ? dynamicMediaWidth : dynamicIdleWidth
                     property real collapsedHeight: 36
@@ -2160,6 +2160,8 @@ Scope {
                                     color: iconColor
                                     text: {
                                         if (isMuted) return "volume_off";
+                                        const devIcon = Audio.outputDeviceIcon;
+                                        if (devIcon && devIcon !== "volume_up") return devIcon;
                                         if (Audio.value > 0.5) return "volume_up";
                                         if (Audio.value > 0) return "volume_down";
                                         return "volume_mute";

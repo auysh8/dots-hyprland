@@ -26,6 +26,7 @@ Item {
 
     // Vinyl Record Mode & Continuous Rotation Physics
     property bool vinylMode: false
+    readonly property string trackKey: `${activePlayer?.trackTitle ?? ""}::${activePlayer?.trackArtist ?? ""}`
     readonly property bool isPlayingTrack: Boolean((timelinePlayer && timelinePlayer.isPlaying) || (activePlayer && activePlayer.isPlaying))
     property real vinylRotation: 0
 
@@ -278,33 +279,16 @@ Item {
                             }
                         }
 
-                        Image {
-                            id: coverArtImage
+                        FlippingMediaCover {
+                            id: coverArtFlip
                             anchors.fill: parent
-                            source: root.displayedArtFilePath
-                            fillMode: Image.PreserveAspectCrop
-                            opacity: (root.displayedArtFilePath !== "" && status === Image.Ready) ? 1.0 : 0.0
-                            visible: opacity > 0.0
-                            asynchronous: true
-
-                            Behavior on opacity {
-                                NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-                            }
-                        }
-
-                        // Fallback Icon
-                        MaterialSymbol {
-                            anchors.centerIn: parent
-                            text: "music_note"
-                            iconSize: 26
-                            fill: 1
-                            color: root.secondaryContentColor
-                            opacity: coverArtImage.opacity < 0.5 ? 1.0 : 0.0
-                            visible: opacity > 0.0
-
-                            Behavior on opacity {
-                                NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-                            }
+                            artUrl: root.displayedArtFilePath
+                            trackKey: root.trackKey
+                            radius: albumArtContainer.radius
+                            backgroundColor: Appearance.colors.colLayer2
+                            fallbackIconColor: root.secondaryContentColor
+                            fallbackIconSize: 26
+                            active: root.visible && !root.vinylMode
                         }
 
                         // Vinyl Grooves Sheen (subtle concentric rings)
@@ -385,7 +369,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    StyledText {
+                    ScrollingLabel {
                         Layout.fillWidth: true
                         text: {
                             const meta = root.splitTrackMeta(activePlayer?.trackTitle || "", activePlayer?.trackArtist || "")
@@ -394,7 +378,7 @@ Item {
                         font.pixelSize: 16
                         font.weight: Font.Bold
                         color: root.contentColor
-                        elide: Text.ElideRight
+                        active: root.visible
                     }
 
                     // Compact Player Badge
@@ -555,7 +539,7 @@ Item {
                 }
 
                 // Artist Text
-                StyledText {
+                ScrollingLabel {
                     Layout.fillWidth: true
                     text: {
                         const meta = root.splitTrackMeta(activePlayer?.trackTitle || "", activePlayer?.trackArtist || "")
@@ -564,7 +548,7 @@ Item {
                     font.pixelSize: 13
                     font.weight: Font.Medium
                     color: root.secondaryContentColor
-                    elide: Text.ElideRight
+                    active: root.visible
                 }
             }
         }
@@ -697,7 +681,10 @@ Item {
                     colBackgroundHover: ColorUtils.applyAlpha(root.contentColor, 0.22)
                     colBackgroundActive: ColorUtils.applyAlpha(root.contentColor, 0.32)
 
-                    onClicked: activePlayer?.previous()
+                    onClicked: {
+                        coverArtFlip.expectDirection(-1);
+                        activePlayer?.previous();
+                    }
 
                     contentItem: MaterialSymbol {
                         horizontalAlignment: Text.AlignHCenter
@@ -751,7 +738,10 @@ Item {
                     colBackgroundHover: ColorUtils.applyAlpha(root.contentColor, 0.22)
                     colBackgroundActive: ColorUtils.applyAlpha(root.contentColor, 0.32)
 
-                    onClicked: activePlayer?.next()
+                    onClicked: {
+                        coverArtFlip.expectDirection(1);
+                        activePlayer?.next();
+                    }
 
                     contentItem: MaterialSymbol {
                         horizontalAlignment: Text.AlignHCenter

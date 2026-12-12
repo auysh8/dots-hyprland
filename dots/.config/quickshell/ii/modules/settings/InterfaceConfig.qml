@@ -189,6 +189,35 @@ ContentPage {
             }
         }
 
+        ConfigRow {
+            uniform: true
+            ConfigSwitch {
+                buttonIcon: "preview"
+                text: Translation.tr("Window previews")
+                checked: Config.options.dock.showPreviews
+                onCheckedChanged: {
+                    Config.options.dock.showPreviews = checked;
+                }
+            }
+            ConfigSwitch {
+                buttonIcon: "tooltip"
+                text: Translation.tr("App name tooltips")
+                checked: Config.options.dock.showTooltips
+                onCheckedChanged: {
+                    Config.options.dock.showTooltips = checked;
+                }
+            }
+        }
+
+        ConfigSwitch {
+            buttonIcon: "swap_vert"
+            text: Translation.tr("Scroll to switch windows")
+            checked: Config.options.dock.scrollToCycleWindows
+            onCheckedChanged: {
+                Config.options.dock.scrollToCycleWindows = checked;
+            }
+        }
+
         ContentSubsection {
             title: Translation.tr("Launch animation")
             ConfigSelectionArray {

@@ -50,6 +50,47 @@ ContentPage {
                 Config.options.background.parallax.workspaceZoom = value / 100;
             }
         }
+        ConfigSwitch {
+            buttonIcon: "lock"
+            text: Translation.tr("Lock widget positions")
+            checked: Config.options.background.parallax.lockWidgets
+            onCheckedChanged: {
+                Config.options.background.parallax.lockWidgets = checked;
+            }
+            StyledToolTip {
+                text: Translation.tr("Keep desktop widgets fixed in place instead of moving with wallpaper parallax when switching workspaces.")
+            }
+        }
+    }
+
+    ContentSection {
+        icon: "video_library"
+        title: Translation.tr("Live wallpaper")
+
+        ConfigSwitch {
+            buttonIcon: "videocam"
+            text: Translation.tr("Enable live wallpaper")
+            checked: Config.options.background.liveWallpaper.enable
+            onCheckedChanged: {
+                Config.options.background.liveWallpaper.enable = checked;
+            }
+            StyledToolTip {
+                text: Translation.tr("Play video wallpapers. When off, the video's still frame is shown instead.")
+            }
+        }
+
+        ConfigSwitch {
+            buttonIcon: "battery_charging_full"
+            text: Translation.tr("Only when charging")
+            enabled: Config.options.background.liveWallpaper.enable
+            checked: Config.options.background.liveWallpaper.onlyWhenCharging
+            onCheckedChanged: {
+                Config.options.background.liveWallpaper.onlyWhenCharging = checked;
+            }
+            StyledToolTip {
+                text: Translation.tr("Play the live wallpaper only while the laptop is plugged in. On battery, the still frame is shown instead.")
+            }
+        }
     }
 
     ContentSection {

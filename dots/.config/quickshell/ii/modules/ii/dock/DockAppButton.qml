@@ -13,11 +13,11 @@ DockButton {
     property var appToplevel
     property var appListRoot
     property int delegateIndex: -1
-    property int lastFocused: -1
     property real iconSize: 35
     property real countDotWidth: 10
     property real countDotHeight: 4
     property bool appIsActive: appToplevel.toplevels.find(t => (t.activated == true)) !== undefined
+    windows: appToplevel.toplevels
 
     readonly property bool isSeparator: appToplevel.appId === "SEPARATOR"
     property var desktopEntry: DesktopEntries.heuristicLookup(appToplevel.appId)
@@ -72,7 +72,7 @@ DockButton {
             onEntered: {
                 appListRoot.lastHoveredButton = root
                 appListRoot.buttonHovered = true
-                lastFocused = appToplevel.toplevels.length - 1
+                root.cycleIndex = appToplevel.toplevels.length - 1
             }
             onExited: {
                 if (appListRoot.lastHoveredButton === root) {
@@ -109,7 +109,7 @@ DockButton {
             onEntered: {
                 appListRoot.lastHoveredButton = root;
                 appListRoot.buttonHovered = true;
-                lastFocused = appToplevel.toplevels.length - 1;
+                root.cycleIndex = appToplevel.toplevels.length - 1;
             }
             onExited: {
                 if (appListRoot.lastHoveredButton === root) {
@@ -174,12 +174,16 @@ DockButton {
         if (GlobalStates.appDrawerOpen) {
             GlobalStates.appDrawerOpen = false;
         }
-        if (appToplevel.toplevels.length === 0) {
+        if (!root.focusNextWindow()) {
             root.desktopEntry?.execute();
-            return;
         }
-        lastFocused = (lastFocused + 1) % appToplevel.toplevels.length
-        appToplevel.toplevels[lastFocused].activate()
+    }
+
+    DockTooltip {
+        text: root.desktopEntry?.name || root.appToplevel.appId
+        show: root.isHovered && !root.isSeparator && !(appListRoot?.dragging ?? false)
+        app: root.appToplevel
+        contextMenu: appListRoot?.contextMenu ?? null
     }
 
     Connections {
@@ -229,7 +233,7 @@ DockButton {
                 transformOrigin: Item.Center
                 z: 1
                 sourceComponent: IconImage {
-                    source: Quickshell.iconPath(AppSearch.guessIcon(appToplevel.appId), "image-missing")
+                    source: SystemAppearance.iconPath(AppSearch.guessIcon(appToplevel.appId), "image-missing")
                     implicitSize: root.iconSize
                 }
 

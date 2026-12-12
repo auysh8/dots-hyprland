@@ -77,7 +77,49 @@ handle_kde_material_you_colors() {
             kde_scheme_variant="scheme-tonal-spot" # default
             ;;
     esac
+    # Konsole lock: the kde-material-you-colors wrapper also rewrites the
+    # Konsole profiles' [Appearance] ColorScheme/Font to the generated
+    # MaterialYou values. Snapshot the profiles first and restore them after
+    # the wrapper runs so Konsole keeps the user's own color scheme while
+    # every other app is still themed.
+    local konsole_dir="$HOME/.local/share/konsole"
+    local konsole_backup_dir="$STATE_DIR/user/generated/konsole-lock-backup"
+    local lock_konsole="true"
+    if [ -f "$SHELL_CONFIG_FILE" ]; then
+        lock_konsole=$(jq -r '.appearance.wallpaperTheming.lockKonsoleColors // "true"' "$SHELL_CONFIG_FILE")
+    fi
+
+    if [[ "$lock_konsole" == "true" && -d "$konsole_dir" ]]; then
+        mkdir -p "$konsole_backup_dir"
+        find "$konsole_dir" -maxdepth 1 -name "*.profile" -type f -exec cp -f {} "$konsole_backup_dir/" \;
+    fi
+
     "$XDG_CONFIG_HOME"/matugen/templates/kde/kde-material-you-colors-wrapper.sh --scheme-variant "$kde_scheme_variant"
+
+    if [[ "$lock_konsole" == "true" && -d "$konsole_backup_dir" ]] && compgen -G "$konsole_backup_dir/*.profile" > /dev/null; then
+        for f in "$konsole_backup_dir"/*.profile; do
+            cp -f "$f" "$konsole_dir/$(basename "$f")" 2>/dev/null || true
+        done
+    fi
+
+    # kde-material-you-colors rewrites the KDE icon theme from its own config.
+    # Re-assert the managed theme after the wrapper, but only when the user
+    # enabled the override (the manager enforces that policy).
+    apply_icon_override_safety_net "$mode_flag"
+}
+
+update_icon_scheme() {
+    local mode_flag="$1"
+    local manager="$SCRIPT_DIR/../theming/icon-theme-manager.sh"
+    [ -x "$manager" ] || return 0
+    bash "$manager" --sync --apply --mode "$mode_flag" --source wallpaper || true
+}
+
+apply_icon_override_safety_net() {
+    local mode_flag="$1"
+    local manager="$SCRIPT_DIR/../theming/icon-theme-manager.sh"
+    [ -x "$manager" ] || return 0
+    bash "$manager" --post-kde --mode "$mode_flag" || true
 }
 
 pre_process() {
@@ -155,7 +197,7 @@ RESTORE_SCRIPT_DIR="$CUSTOM_DIR/scripts"
 RESTORE_SCRIPT="$RESTORE_SCRIPT_DIR/__restore_video_wallpaper.sh"
 THUMBNAIL_DIR="$RESTORE_SCRIPT_DIR/mpvpaper_thumbnails"
 LIVE_WALLPAPER_SCRIPT="$(cd "$SCRIPT_DIR/../videos" && pwd)/live-wallpaper.sh"
-VIDEO_OPTS="no-audio loop hwdec=auto scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
+VIDEO_OPTS="no-audio loop hwdec=auto profile=fast scale=bilinear interpolation=no dither-depth=no deband=no panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
 
 is_video() {
     local extension="${1##*.}"
@@ -163,11 +205,16 @@ is_video() {
 }
 
 # Extract a representative mid-video frame as the display thumbnail. Skipped
-# when a thumbnail already exists, so slideshow ticks stay cheap.
+# when a crisp thumbnail already exists, so slideshow ticks stay cheap.
 video_thumbnail() {
     local imgpath="$1"
     local out="$THUMBNAIL_DIR/$(basename "$imgpath").jpg"
-    [ -s "$out" ] && return 0
+    if [ -s "$out" ]; then
+        local existing_w
+        existing_w="$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$out" 2>/dev/null)"
+        # Regenerate legacy 800px thumbnails so transitions and still fallbacks stay sharp.
+        [ -n "$existing_w" ] && [ "$existing_w" -ne 800 ] && return 0
+    fi
     local duration seek
     duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$imgpath" 2>/dev/null)"
     seek="$(awk -v d="${duration:-0}" 'BEGIN { printf "%.2f", d / 2 }' 2>/dev/null)"
@@ -178,13 +225,29 @@ video_thumbnail() {
     nice -n 10 ionice -c3 ffmpeg -y \
         "${seek_args[@]}" \
         -i "$imgpath" \
-        -vf "scale=800:-1:flags=fast_bilinear" \
+        -vf "scale='min(2560,iw)':-1:flags=lanczos" \
         -vframes 1 \
-        -q:v 5 \
+        -q:v 2 \
         "$out" >/dev/null 2>&1 || true
 }
 
+save_mpvpaper_position() {
+    rm -f /tmp/mpvpaper-last-pos
+    command -v socat >/dev/null 2>&1 || return 0
+    local sock reply ms
+    for sock in /tmp/mpvpaper-*.sock; do
+        [ -S "$sock" ] || continue
+        reply="$(printf '%s\n' '{"command":["get_property","playback-time"]}' | socat -t 0.2 - UNIX-CONNECT:"$sock" 2>/dev/null)"
+        ms="$(printf '%s' "$reply" | jq -r 'if (.data | type) == "number" then ((.data * 1000) | floor) else empty end' 2>/dev/null)"
+        if [ -n "$ms" ]; then
+            printf '%s\n' "$ms" > /tmp/mpvpaper-last-pos
+            return 0
+        fi
+    done
+}
+
 kill_existing_mpvpaper() {
+    save_mpvpaper_position
     # Match the process name, not the whole command line: any shell whose
     # arguments merely mention mpvpaper (including the one that called this
     # script) must not be killed.
@@ -322,7 +385,7 @@ switch() {
                 for monitor in $monitors; do
                     local sock="/tmp/mpvpaper-${monitor}.sock"
                     rm -f "$sock"
-                    mpvpaper -o "$VIDEO_OPTS input-ipc-server=$sock" "$monitor" "$video_path" &
+                    mpvpaper -p -a MAX -o "$VIDEO_OPTS input-ipc-server=$sock" "$monitor" "$video_path" &
                     video_socks+=("$sock")
                     sleep 0.1
                 done
@@ -413,10 +476,17 @@ switch() {
             local color_thumb="$CACHE_DIR/color_extraction_thumb.jpg"
             
             if is_video "$imgpath"; then
-                # Reuse the display thumbnail generated above (or make it now).
+                # Reuse the display thumbnail generated above (or make it now),
+                # then downscale to a small image for fast color extraction.
                 thumbnail="$THUMBNAIL_DIR/$(basename "$imgpath").jpg"
                 video_thumbnail "$imgpath"
-                cp "$thumbnail" "$color_thumb" 2>/dev/null || true
+                if [ -x "$SCRIPT_DIR/material-color-helper" ]; then
+                    nice -n 19 ionice -c3 "$SCRIPT_DIR/material-color-helper" thumbnail "$thumbnail" "$color_thumb" 256 85 2>/dev/null || cp "$thumbnail" "$color_thumb" 2>/dev/null || true
+                elif command -v convert &>/dev/null; then
+                    nice -n 19 ionice -c3 convert "$thumbnail" -resize 256x256\> -quality 85 "$color_thumb" 2>/dev/null || cp "$thumbnail" "$color_thumb" 2>/dev/null || true
+                else
+                    cp "$thumbnail" "$color_thumb" 2>/dev/null || true
+                fi
                 set_thumbnail_path "$thumbnail"
             else
                 # For static images: Resize to 256x256 BEFORE color extraction
@@ -525,6 +595,7 @@ switch() {
         
         # 4. APPLY colors (Immediate)
         "$SCRIPT_DIR"/applycolor.sh
+        update_icon_scheme "$mode_flag"
         deactivate
 
         # 5. FINAL: Post processing

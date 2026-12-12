@@ -12,7 +12,7 @@ set -u
 
 CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/illogical-impulse/config.json"
 LIVE_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/live-wallpaper.sh"
-VIDEO_OPTS="no-audio loop hwdec=auto scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
+VIDEO_OPTS="no-audio loop hwdec=auto profile=fast scale=bilinear interpolation=no dither-depth=no deband=no panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
 
 is_video() {
     case "${1##*.}" in
@@ -41,7 +41,7 @@ start_video() {
     stop_video
     for monitor in $(monitors); do
         [ -z "$monitor" ] && continue
-        mpvpaper -o "$VIDEO_OPTS" "$monitor" "$path" >/dev/null 2>&1 &
+        mpvpaper -p -a MAX -o "$VIDEO_OPTS" "$monitor" "$path" >/dev/null 2>&1 &
         sleep 0.1
     done
 }

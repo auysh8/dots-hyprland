@@ -126,7 +126,7 @@ ContentPage {
                 text: Translation.tr("Could be better if you make a ton of typos,\nbut results can be weird and might not work with acronyms\n(e.g. \"GIMP\" might not give you the paint program)")
             }
         }
-         ConfigSwitch {
+        ConfigSwitch {
             text: Translation.tr("Enable file search")
             checked: Config.options.search.fileSearch.enable
             onCheckedChanged: {
@@ -136,6 +136,17 @@ ContentPage {
                 text: Translation.tr("Enabling this will allow searching for files and folders on your system")
             }
 
+        }
+        ConfigSwitch {
+            buttonIcon: "folder_open"
+            text: Translation.tr("Local file & folder fuzzy search (/)")
+            checked: Config.options.search.fileSearch.enableSlashSearch
+            onCheckedChanged: {
+                Config.options.search.fileSearch.enableSlashSearch = checked;
+            }
+            StyledToolTip {
+                text: Translation.tr("Search local paths, shortcut folders, and fuzzy filenames by starting a launcher query with /")
+            }
         }
 
         ContentSubsection {
