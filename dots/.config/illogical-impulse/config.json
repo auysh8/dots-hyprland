@@ -104,7 +104,7 @@
     },
     "splitRatio": "25",
     "splitSide": "left",
-    "thumbnailPath": "/home/auysh/.config/hypr/custom/scripts/mpvpaper_thumbnails/retro-sea-sunset-pixel-moewalls-com.mp4.jpg",
+    "thumbnailPath": "",
     "transitionBezierCurve": [
       0.28,
       0.81,
@@ -116,7 +116,7 @@
     "transitionDurationMs": 2350,
     "transitionEasingMode": "customBezier",
     "wallpaperAnimation": "wp_disc",
-    "wallpaperPath": "/home/auysh/Pictures/Wallpapers/Wanderers Beneath the Snow-Capped Peaks.png",
+    "wallpaperPath": "",
     "widgets": {
       "calendar": {
         "enable": true,
@@ -164,7 +164,7 @@
           "aiPrompt": "",
           "enable": true,
           "followClock": true,
-          "text": "A man is his own friend and his own enemy."
+          "text": "Focus on your action, not on the result."
         },
         "showOnlyWhenLocked": false,
         "style": "pixel",
@@ -173,8 +173,8 @@
         "y": 36
       },
       "customImage": {
-        "enable": true,
-        "path": "/home/auysh/Pictures/leo.jpg",
+        "enable": false,
+        "path": "",
         "placementStrategy": "free",
         "shape": "Cookie4Sided",
         "size": 228.99609375,
@@ -378,13 +378,7 @@
     "monochromeIcons": false,
     "pinnedApps": [
       "kitty",
-      "zen-twilight",
-      "org.kde.dolphin",
-      "code",
-      "sonora",
-      "antigravity",
-      "org.mozilla.thunderbird",
-      "metrolist"
+      "org.kde.dolphin"
     ],
     "pinnedOnStartup": false
   },
@@ -399,7 +393,8 @@
       "fasterTouchpadScroll": true,
       "mouseScrollDeltaThreshold": 120,
       "mouseScrollFactor": 500,
-      "touchpadScrollFactor": 450
+      "touchpadScrollFactor": 450,
+      "touchpadSensitivity": 2
     }
   },
   "language": {
@@ -518,7 +513,7 @@
     "updateInterval": 3000
   },
   "screenRecord": {
-    "savePath": "/home/auysh/Videos"
+    "savePath": ""
   },
   "screenSnip": {
     "savePath": ""
@@ -539,9 +534,7 @@
       ],
       "excludeHiddenDirs": true,
       "maxResults": 30,
-      "paths": [
-        "file:///home/auysh"
-      ]
+      "paths": []
     },
     "imageSearch": {
       "imageSearchEngineBaseUrl": "https://lens.google.com/uploadbyurl?url=",

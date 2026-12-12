@@ -154,7 +154,7 @@ CUSTOM_DIR="$XDG_CONFIG_HOME/hypr/custom"
 RESTORE_SCRIPT_DIR="$CUSTOM_DIR/scripts"
 RESTORE_SCRIPT="$RESTORE_SCRIPT_DIR/__restore_video_wallpaper.sh"
 THUMBNAIL_DIR="$RESTORE_SCRIPT_DIR/mpvpaper_thumbnails"
-VIDEO_OPTS="no-audio loop hwdec=auto scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
+VIDEO_OPTS="no-audio loop hwdec=auto profile=fast scale=bilinear interpolation=no dither-depth=no deband=no panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
 
 is_video() {
     local extension="${1##*.}"
@@ -201,7 +201,7 @@ create_restore_script() {
 pkill -x -9 mpvpaper
 
 for monitor in \$(hyprctl monitors -j | jq -r '.[] | .name'); do
-    mpvpaper -o "$VIDEO_OPTS" "\$monitor" "$video_path" &
+    mpvpaper -p -a MAX -o "$VIDEO_OPTS" "\$monitor" "$video_path" &
     sleep 0.1
 done
 EOF
@@ -316,7 +316,7 @@ switch() {
             for monitor in $monitors; do
                 local sock="/tmp/mpvpaper-${monitor}.sock"
                 rm -f "$sock"
-                mpvpaper -o "$VIDEO_OPTS input-ipc-server=$sock" "$monitor" "$video_path" &
+                mpvpaper -p -a MAX -o "$VIDEO_OPTS input-ipc-server=$sock" "$monitor" "$video_path" &
                 video_socks+=("$sock")
                 sleep 0.1
             done

@@ -30,17 +30,23 @@ Singleton {
     property list<var> apps: {
         var map = new Map();
 
-        // Pinned apps
+        // Pinned apps (hide entries that have no installed desktop entry)
+        const desktopEntriesLoaded = DesktopEntries.applications.values.length > 0;
         const pinnedApps = Config.options?.dock.pinnedApps ?? [];
+        let visiblePinnedCount = 0;
         for (const appId of pinnedApps) {
-            if (!map.has(appId.toLowerCase())) map.set(appId.toLowerCase(), ({
-                pinned: true,
-                toplevels: []
-            }));
+            if (desktopEntriesLoaded && !DesktopEntries.heuristicLookup(appId)) continue;
+            if (!map.has(appId.toLowerCase())) {
+                map.set(appId.toLowerCase(), ({
+                    pinned: true,
+                    toplevels: []
+                }));
+                visiblePinnedCount++;
+            }
         }
 
         // Separator
-        if (pinnedApps.length > 0) {
+        if (visiblePinnedCount > 0) {
             map.set("SEPARATOR", { pinned: false, toplevels: [] });
         }
 
