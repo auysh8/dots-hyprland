@@ -2,6 +2,7 @@ import qs
 import qs.services
 import qs.services.network
 import qs.modules.common
+import qs.modules.common.models
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
@@ -10,7 +11,15 @@ import Quickshell
 WindowDialog {
     id: root
     backgroundHeight: 600
-    readonly property bool showWifiList: Network.wifiStatus !== "disabled"
+
+    readonly property bool wifiOn: Network.wifiStatus !== "disabled"
+    readonly property int networkCount: shownNetworks.networks.length
+
+    // The rows hold still while one of them asks for a password, so the field
+    // being typed in keeps its place as the list is redone underneath.
+    ShownWifiNetworks {
+        id: shownNetworks
+    }
 
     ColumnLayout {
         Layout.fillWidth: true
@@ -39,14 +48,14 @@ WindowDialog {
         Layout.fillWidth: true
         Layout.leftMargin: 8
         Layout.rightMargin: 8
-        implicitHeight: 52
-        radius: 18
+        implicitHeight: 48
+        radius: Appearance.rounding.normal
         color: Appearance.colors.colLayer1
 
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 16
-            anchors.rightMargin: 12
+            anchors.rightMargin: 10
 
             StyledText {
                 Layout.fillWidth: true
@@ -58,47 +67,111 @@ WindowDialog {
 
             StyledSwitch {
                 id: wifiToggle
-                checked: Network.wifiStatus !== "disabled"
+                checked: root.wifiOn
                 scale: 0.9
 
                 onClicked: Network.enableWifi(checked)
             }
         }
     }
-    Loader {
-        id: listLoader
-        Layout.fillHeight: true
+
+    Item {
         Layout.fillWidth: true
-        Layout.topMargin: 2
-        Layout.bottomMargin: 0
+        Layout.preferredHeight: 4
         Layout.leftMargin: 8
         Layout.rightMargin: 8
-        
-        active: root.contentReady && root.showWifiList
-        
-        sourceComponent: StyledListView {
-            clip: true
-            spacing: 8
-            animateAppearance: false
-            topMargin: 4
-            bottomMargin: 4
+        Layout.topMargin: -8
+        Layout.bottomMargin: -8
 
-            model: ScriptModel {
-                values: Network.friendlyWifiNetworks
+        StyledIndeterminateProgressBar {
+            anchors.fill: parent
+            visible: root.show && Network.wifiScanning
+        }
+    }
+
+    StyledListView {
+        visible: root.wifiOn && root.networkCount > 0
+        Layout.fillHeight: true
+        Layout.fillWidth: true
+        Layout.margins: 8
+        clip: true
+        spacing: 4
+        animateAppearance: false
+
+        model: ScriptModel {
+            values: shownNetworks.networks
+        }
+        delegate: WifiNetworkItem {
+            required property WifiAccessPoint modelData
+            wifiNetwork: modelData
+            width: ListView.view.width
+        }
+    }
+
+    Item {
+        visible: !root.wifiOn || root.networkCount === 0
+        Layout.fillHeight: true
+        Layout.fillWidth: true
+        Layout.margins: 8
+
+        ColumnLayout {
+            anchors.centerIn: parent
+            width: parent.width - 32
+            spacing: 10
+
+            MaterialSymbol {
+                Layout.alignment: Qt.AlignHCenter
+                iconSize: 40
+                color: Appearance.colors.colSubtext
+                text: !root.wifiOn
+                    ? "signal_wifi_off"
+                    : Network.wifiScanning
+                        ? "wifi_find"
+                        : "wifi_off"
             }
-            delegate: WifiNetworkItem {
-                required property WifiAccessPoint modelData
-                wifiNetwork: modelData
-                width: ListView.view.width
+
+            StyledText {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                font.pixelSize: Appearance.font.pixelSize.normal
+                color: Appearance.colors.colOnSurface
+                text: !root.wifiOn
+                    ? Translation.tr("Wi-Fi is off")
+                    : Network.wifiScanning
+                        ? Translation.tr("Scanning for networks…")
+                        : Translation.tr("No networks found")
+            }
+
+            StyledText {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true
+                visible: root.wifiOn && !Network.wifiScanning
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.colors.colSubtext
+                text: Translation.tr("Make sure a network is in range, then scan again")
+            }
+
+            DialogButton {
+                Layout.alignment: Qt.AlignHCenter
+                visible: root.wifiOn && !Network.wifiScanning
+                buttonText: Translation.tr("Scan")
+                onClicked: Network.rescanWifi()
             }
         }
     }
+
+    WindowDialogSeparator {}
+
     WindowDialogButtonRow {
         Layout.margins: 4
         DialogButton {
             buttonText: Translation.tr("Details")
             onClicked: {
-                Quickshell.execDetached(["bash", "-c", `${Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network}`]);
+                GlobalStates.openSettingsPage("WifiConfig.qml");
                 GlobalStates.sidebarRightOpen = false;
             }
         }

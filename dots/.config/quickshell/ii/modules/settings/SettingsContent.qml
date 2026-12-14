@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -22,6 +23,13 @@ Item {
             ]
         },
         {
+            title: Translation.tr("Connectivity"),
+            subpages: [
+                { name: Translation.tr("Wi-Fi"), icon: "wifi", component: "WifiConfig.qml" },
+                { name: Translation.tr("Bluetooth"), icon: "bluetooth", component: "BluetoothConfig.qml" }
+            ]
+        },
+        {
             title: Translation.tr("Interface & style"),
             subpages: [
                 { name: Translation.tr("Desktop bar"), icon: "toast", iconRotation: 180, component: "BarConfig.qml" },
@@ -33,6 +41,7 @@ Item {
         {
             title: Translation.tr("System management"),
             subpages: [
+                { name: Translation.tr("Manage apps"), icon: "apps", component: "ManageAppsConfig.qml" },
                 { name: Translation.tr("Background services"), icon: "settings", component: "ServicesConfig.qml" },
                 { name: Translation.tr("About shell"), icon: "info", component: "About.qml" }
             ]
@@ -146,6 +155,17 @@ Item {
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme()
         Config.readWriteDelay = 0
+        if (GlobalStates.pendingSettingsPage.length > 0)
+            root.currentComponent = GlobalStates.pendingSettingsPage;
+    }
+
+    // The right sidebar and other surfaces ask for a page by setting this.
+    Connections {
+        target: GlobalStates
+        function onPendingSettingsPageChanged() {
+            if (GlobalStates.pendingSettingsPage.length > 0)
+                root.currentComponent = GlobalStates.pendingSettingsPage;
+        }
     }
 
     ColumnLayout {

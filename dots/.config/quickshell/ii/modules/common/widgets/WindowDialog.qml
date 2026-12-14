@@ -355,15 +355,14 @@ Rectangle {
 
         ColumnLayout {
             id: contentColumn
-            anchors {
-                top: parent.top
-                bottom: parent.bottom
-                left: parent.left
-                right: parent.right
-                margins: dialogBackground.targetRadius
-            }
-            // Explicitly set width to target width so content layout doesn't jump during resize
-            width: root.targetRect.width - (anchors.margins * 2)
+            // Keep content at its final target size during the morph so children
+            // (especially ListViews) never relayout or churn delegates per frame.
+            anchors.top: parent.top
+            anchors.topMargin: dialogBackground.targetRadius
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: root.targetRect.width - (dialogBackground.targetRadius * 2)
+            height: Math.max(0, dialogBackground.frozenHeight - (dialogBackground.targetRadius * 2))
+            visible: opacity > 0
             
             spacing: 16
             

@@ -99,6 +99,9 @@ patterns:
   - from: "dots/.config/xdg-desktop-portal"
     to: "$XDG_CONFIG_HOME/xdg-desktop-portal"
     mode: "sync"
+  - from: "dots/.config/gtk-4.0/roundness.css"
+    to: "$XDG_CONFIG_HOME/gtk-4.0/roundness.css"
+    mode: "soft-backup"
   # MISC config files (individual files in .config)
   - from: "dots/.config/chrome-flags.conf"
     to: "$XDG_CONFIG_HOME/chrome-flags.conf"

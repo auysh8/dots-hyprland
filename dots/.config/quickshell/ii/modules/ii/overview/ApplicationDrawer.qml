@@ -222,7 +222,7 @@ FocusScope {
     property point contextMenuPosition: Qt.point(0, 0)
 
     // --- Data ---
-    property var allApps: DesktopEntries.applications.values
+    property var allApps: DesktopEntries.applications.values.filter(app => !app.runInTerminal)
     property var allAppsList: root.allApps ? Array.from(root.allApps).sort((a, b) => (a.name || "").localeCompare(b.name || "")) : []
     property var filteredAppsList: []
     property var appPositions: ({})

@@ -1,0 +1,121 @@
+/*
+ * Single-file GTK4 / libadwaita roundness overrides
+ * Values match your Quickshell UI (Appearance.qml -> rounding) & Hyprland (general.lua)
+ *
+ *   Appearance.rounding.unsharpenmore  =  6px  -> --radius-xs (inner edges, tooltips, small controls)
+ *   Appearance.rounding.verysmall      =  8px  -> --radius-sm (buttons, sidebar rows, tabs, entries, menu items)
+ *   Appearance.rounding.small          = 12px  -> --radius-md (cards, boxed lists, popovers, toasts, banners)
+ *   Appearance.rounding.normal         = 17px  -> --radius-lg (dialogs, sheets)
+ *   Appearance.rounding.windowRounding = 18px  -> --radius-window (matches Hyprland rounding = 18)
+ */
+
+:root {
+  --radius-xs: 8px;
+  --radius-sm: 11px;
+  --radius-md: 15px;
+  --radius-lg: 18px;
+  --radius-window: 18px;
+}
+
+/* Windows & dialogs */
+window,
+window.csd {
+  border-radius: var(--radius-window);
+}
+
+dialog,
+window.dialog,
+.dialog-vbox {
+  border-radius: var(--radius-lg);
+}
+
+/* Buttons, headerbar buttons, back buttons, toggles */
+button,
+.text-button,
+.image-button,
+headerbar button,
+button.back,
+.text-button.toggle,
+.text-button.toggle:checked,
+.pill {
+  border-radius: var(--radius-sm);
+}
+
+splitbutton button {
+  border-radius: var(--radius-sm) 4px 4px var(--radius-sm);
+}
+
+splitbutton menubutton {
+  border-radius: 4px var(--radius-sm) var(--radius-sm) 4px;
+}
+
+.text-button.toggle:first-child {
+  border-radius: var(--radius-sm) 4px 4px var(--radius-sm);
+}
+
+.text-button.toggle:last-child {
+  border-radius: 4px var(--radius-sm) var(--radius-sm) 4px;
+}
+
+.text-button.toggle:first-child:last-child {
+  border-radius: var(--radius-sm);
+}
+
+/* Inputs & search */
+entry,
+spinbutton,
+dropdown > button,
+combobox > box > button {
+  border-radius: var(--radius-sm);
+}
+
+/* Sidebar rows & tabs */
+.navigation-sidebar row,
+tabbox tabboxchild,
+tabbox tabboxchild tab {
+  border-radius: var(--radius-sm);
+}
+
+/* Cards & boxed lists */
+.card,
+.boxed-list {
+  border-radius: var(--radius-md);
+}
+
+.boxed-list row {
+  border-radius: 4px;
+}
+
+.boxed-list row:first-child {
+  border-radius: var(--radius-md) var(--radius-md) 4px 4px;
+}
+
+.boxed-list row:last-child {
+  border-radius: 4px 4px var(--radius-md) var(--radius-md);
+}
+
+.boxed-list row:first-child:last-child {
+  border-radius: var(--radius-md);
+}
+
+/* Popovers, menus, toasts, banners, tooltips */
+popover contents,
+popover > contents,
+popover.menu > contents,
+popover.menu contents,
+toast,
+banner widget {
+  border-radius: var(--radius-md);
+}
+
+.popup-menu-item,
+popover listview.view row,
+popover listview.view row:first-child,
+popover listview.view row:last-child,
+popover modelbutton {
+  border-radius: var(--radius-sm);
+}
+
+tooltip {
+  border-radius: var(--radius-xs);
+}

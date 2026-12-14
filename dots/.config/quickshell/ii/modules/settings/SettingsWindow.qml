@@ -19,10 +19,20 @@ Scope {
 
     function closeWindow() {
         root.showSettings = false;
+        GlobalStates.pendingSettingsPage = "";
     }
 
     function toggleWindow() {
-        root.showSettings = !root.showSettings;
+        if (root.showSettings)
+            root.closeWindow();
+        else
+            root.openWindow();
+    }
+
+    // Show the window on a specific page, by file name (e.g. "WifiConfig.qml").
+    function openPage(page) {
+        GlobalStates.pendingSettingsPage = page;
+        root.showSettings = true;
     }
 
     IpcHandler {
@@ -30,12 +40,22 @@ Scope {
         function toggle() { root.toggleWindow(); }
         function open() { root.openWindow(); }
         function close() { root.closeWindow(); }
+        function openPage(page: string) { root.openPage(page); }
     }
 
     GlobalShortcut {
         name: "settingsToggle"
         description: "Toggles settings layer"
         onPressed: root.toggleWindow()
+    }
+
+    // Any surface can ask for a page; setting it opens the window too.
+    Connections {
+        target: GlobalStates
+        function onPendingSettingsPageChanged() {
+            if (GlobalStates.pendingSettingsPage.length > 0)
+                root.showSettings = true;
+        }
     }
 
     Variants {

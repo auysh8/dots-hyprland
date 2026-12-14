@@ -20,7 +20,13 @@ DockButton {
     windows: appToplevel.toplevels
 
     readonly property bool isSeparator: appToplevel.appId === "SEPARATOR"
-    property var desktopEntry: DesktopEntries.heuristicLookup(appToplevel.appId)
+    property int _desktopEntryRev: 0
+    readonly property var desktopEntry: {
+        void _desktopEntryRev;
+        return (!isSeparator && appToplevel?.appId)
+            ? DesktopEntries.heuristicLookup(appToplevel.appId)
+            : null;
+    }
     enabled: !isSeparator
     implicitWidth: isSeparator ? 1 : implicitHeight - topInset - bottomInset
 
@@ -82,7 +88,9 @@ DockButton {
         }
     }
 
-    readonly property bool isHovered: (appListRoot?.lastHoveredButton === root && appListRoot?.buttonHovered) || root.hovered
+    readonly property bool isHovered: (appListRoot?.buttonHovered ?? false)
+        ? (appListRoot?.lastHoveredButton === root)
+        : root.hovered
     property real hoverScale: root.isHovered ? 1.12 : 1.0
     Behavior on hoverScale {
         NumberAnimation {
@@ -189,7 +197,7 @@ DockButton {
     Connections {
         target: DesktopEntries
         function onApplicationsChanged() {
-            root.desktopEntry = DesktopEntries.heuristicLookup(root.appToplevel.appId);
+            root._desktopEntryRev++;
         }
     }
 
@@ -201,7 +209,7 @@ DockButton {
         repeat: true
         onTriggered: {
             retryCount--;
-            root.desktopEntry = DesktopEntries.heuristicLookup(root.appToplevel.appId);
+            root._desktopEntryRev++;
         }
     }
 

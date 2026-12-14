@@ -168,10 +168,10 @@ Singleton {
                 property string network: "kcmshell6 kcm_networkmanagement"
                 property string manageUser: "kcmshell6 kcm_users"
                 property string networkEthernet: "kcmshell6 kcm_networkmanagement"
-                property string taskManager: "plasma-systemmonitor --page-name Processes"
+                property string taskManager: `~/.config/hypr/hyprland/scripts/launch_first_available.sh "resources" "plasma-systemmonitor --page-name Processes"`
                 property string terminal: "kitty -1" // This is only for shell actions
                 property string update: "kitty -1 --hold=yes fish -i -c 'pkexec pacman -Syu'"
-                property string volumeMixer: `~/.config/hypr/hyprland/scripts/launch_first_available.sh "pavucontrol-qt" "pavucontrol"`
+                property string volumeMixer: `~/.config/hypr/hyprland/scripts/launch_first_available.sh "pwvucontrol" "pavucontrol-qt" "pavucontrol"`
             }
 
             property JsonObject background: JsonObject {
@@ -490,7 +490,7 @@ Singleton {
                 property bool showTooltips: true // App name on hover; shown in the preview header when previews open
                 property bool scrollToCycleWindows: false // Scroll on an app icon to focus its next/previous window
                 property list<string> pinnedApps: [ // IDs of pinned entries
-                    "org.kde.dolphin", "kitty",]
+                    "dev.noctalia.luciole", "kitty",]
                 property list<string> ignoredAppRegexes: []
                 property int launchAnimation: DockLaunchAnims.AnimType.Bounce
             }

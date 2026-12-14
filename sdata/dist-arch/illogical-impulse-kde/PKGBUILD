@@ -1,8 +1,8 @@
 groups=(illogical-impulse)
 pkgname=illogical-impulse-kde
 pkgver=1.0
-pkgrel=4
-pkgdesc='Illogical Impulse KDE Dependencies'
+pkgrel=6
+pkgdesc='Illogical Impulse KDE & Desktop App Dependencies'
 arch=(any)
 license=(None)
 depends=(
@@ -11,7 +11,11 @@ depends=(
   networkmanager
   plasma-integration
   plasma-nm
-  polkit-kde-agent
-  dolphin
-  systemsettings
+  luciole
+  resources
+  qview
+  zathura
+  zathura-pdf-mupdf
+  file-roller
+  showtime
 )

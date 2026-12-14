@@ -178,7 +178,7 @@ Button {
             anchors.fill: parent
             visible: ripple.opacity > 0
             
-            layer.enabled: true
+            layer.enabled: ripple.opacity > 0
             layer.effect: OpacityMask {
                 maskSource: rippleMaskTarget
             }

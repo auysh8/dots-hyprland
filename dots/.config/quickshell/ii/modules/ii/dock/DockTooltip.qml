@@ -43,21 +43,43 @@ Item {
             color: "transparent"
             mask: Region { item: null }
 
-            property point center: Qt.point(0, 0)
-            Component.onCompleted: {
+            function reposition() {
                 const t = root.parent;
-                center = t.mapToItem(null, t.width / 2, t.height / 2);
+                const win = root.QsWindow.window;
+                if (!t || !win || !win.contentItem)
+                    return;
+                const c = win.contentItem.mapFromItem(t, t.width / 2, 0);
+                popup.anchor.rect.x = Math.round(c.x);
+                popup.anchor.rect.y = Appearance.sizes.elevationMargin - 6;
+                popup.anchor.rect.width = 1;
+                popup.anchor.rect.height = 1;
+            }
+
+            Component.onCompleted: {
+                reposition();
+                anchor.updateAnchor();
+            }
+
+            Connections {
+                target: root
+                function onWantedChanged() {
+                    if (root.wanted) {
+                        popup.reposition();
+                        popup.anchor.updateAnchor();
+                    }
+                }
             }
 
             anchor {
                 window: root.QsWindow.window
                 adjustment: PopupAdjustment.Slide
-                rect.x: popup.center.x
+                rect.x: 0
                 rect.y: Appearance.sizes.elevationMargin - 6
                 rect.width: 1
                 rect.height: 1
                 edges: Edges.Top
                 gravity: Edges.Top
+                onAnchoring: popup.reposition()
             }
 
             implicitWidth: content.implicitWidth

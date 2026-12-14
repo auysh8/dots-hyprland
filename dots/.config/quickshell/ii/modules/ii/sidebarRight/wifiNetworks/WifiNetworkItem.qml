@@ -21,11 +21,29 @@ DialogListItem {
         : root.isBusyConnecting
             ? Translation.tr("Connecting...")
             : ""
+
+    // A prompt left open holds the list still, so closing the sidebar or losing
+    // this row counts as Cancel.
+    function dropPrompt() {
+        if (root.wifiNetwork?.askingPassword) {
+            root.wifiNetwork.askingPassword = false;
+            root.wifiNetwork.connectionError = "";
+        }
+    }
+    Component.onDestruction: root.dropPrompt()
+    Connections {
+        target: GlobalStates
+        function onSidebarRightOpenChanged() {
+            if (!GlobalStates.sidebarRightOpen)
+                root.dropPrompt();
+        }
+    }
+
     enabled: root.actionEnabled
     opacity: (!root.actionEnabled && !root.isHighlighted) ? 0.4 : 1
 
     active: root.isHighlighted
-    buttonRadius: 18
+    buttonRadius: Appearance.rounding.normal
     horizontalPadding: 14
     verticalPadding: root.isConnected ? 14 : 10
     colBackground: root.isConnected
@@ -141,6 +159,15 @@ DialogListItem {
                 }
             }
 
+            StyledText {
+                Layout.fillWidth: true
+                visible: (root.wifiNetwork?.connectionError?.length ?? 0) > 0
+                text: root.wifiNetwork?.connectionError ?? ""
+                wrapMode: Text.Wrap
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.m3colors.m3error
+            }
+
             RowLayout {
                 Layout.fillWidth: true
 
@@ -152,6 +179,7 @@ DialogListItem {
                     buttonText: Translation.tr("Cancel")
                     onClicked: {
                         root.wifiNetwork.askingPassword = false;
+                        root.wifiNetwork.connectionError = "";
                     }
                 }
 

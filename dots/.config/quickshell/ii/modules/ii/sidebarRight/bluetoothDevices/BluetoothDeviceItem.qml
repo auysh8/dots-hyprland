@@ -20,7 +20,7 @@ DialogListItem {
         colText: Appearance.colors.colOnPrimary
     }
 
-    buttonRadius: 18
+    buttonRadius: Appearance.rounding.normal
     horizontalPadding: 14
     verticalPadding: root.expanded ? 14 : 10
 
@@ -124,30 +124,35 @@ DialogListItem {
             }
         }
 
-        RowLayout {
-            visible: root.expanded
-            Layout.topMargin: 8
-            Item {
-                Layout.fillWidth: true
-            }
-            ActionButton {
-                readonly property bool p: root.device?.paired ?? false
-                buttonText: p ? Translation.tr("Forget") : Translation.tr("Always connect")
-                onClicked: {
-                    if (root.device?.paired) {
-                        root.device?.forget();
-                    } else {
-                        root.device?.pair();
+        Loader {
+            active: root.expanded
+            visible: active
+            Layout.fillWidth: true
+            Layout.topMargin: active ? 8 : 0
+
+            sourceComponent: RowLayout {
+                Item {
+                    Layout.fillWidth: true
+                }
+                ActionButton {
+                    readonly property bool p: root.device?.paired ?? false
+                    buttonText: p ? Translation.tr("Forget") : Translation.tr("Always connect")
+                    onClicked: {
+                        if (root.device?.paired) {
+                            root.device?.forget();
+                        } else {
+                            root.device?.pair();
+                        }
                     }
                 }
-            }
-            ActionButton {
-                buttonText: root.device?.connected ? Translation.tr("Disconnect") : Translation.tr("Connect")
-                onClicked: {
-                    if (root.device?.connected) {
-                        root.device.disconnect();
-                    } else {
-                        root.device.connect();
+                ActionButton {
+                    buttonText: root.device?.connected ? Translation.tr("Disconnect") : Translation.tr("Connect")
+                    onClicked: {
+                        if (root.device?.connected) {
+                            root.device.disconnect();
+                        } else {
+                            root.device.connect();
+                        }
                     }
                 }
             }

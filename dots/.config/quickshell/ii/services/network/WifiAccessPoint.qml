@@ -9,6 +9,10 @@ QtObject {
     readonly property bool active: lastIpcObject.active
     readonly property string security: lastIpcObject.security
     readonly property bool isSecure: security.length > 0
+    // Has a saved connection profile
+    readonly property bool isSaved: lastIpcObject.isSaved ?? false
 
     property bool askingPassword: false
+    // Last failure reason, shown in the row until the next attempt
+    property string connectionError: ""
 }
