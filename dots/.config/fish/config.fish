@@ -32,19 +32,5 @@ if status is-interactive
     end
 end
 
-# OpenClaw Completion
-if test -f "/home/auysh/.openclaw/completions/openclaw.fish"
-    source "/home/auysh/.openclaw/completions/openclaw.fish"
-end
-
-fish_add_path /home/auysh/.spicetify
-
-# Qwen API & Goose AI Agent exports
-set -gx OPENAI_API_BASE "https://qwen.aikit.club/v1"
-set -gx OPENAI_BASE_URL "https://qwen.aikit.club/v1"
-set -gx OPENAI_API_KEY "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjYzNGRlODlhLTM2NGYtNDM5MC04MjM3LWNkNTFlOWM3Yzk3MiIsImxhc3RfcGFzc3dvcmRfY2hhbmdlIjoxNzUwNjYwODczLCJleHAiOjE3ODkxODU0MDZ9.WHxTZDkuetw0czcWhvD1Ite8w9amFZykXZuUaCRU6Aw"
-set -gx GOOSE_PROVIDER "openai"
-set -gx GOOSE_MODEL "qwen3.8-max"
-
 
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 DIR="$HOME/Pictures/Wallpapers/"
-THEME_SCRIPT="/home/auysh/.config/quickshell/ii/scripts/colors/switchwall.sh"
+THEME_SCRIPT="$HOME/.config/quickshell/ii/scripts/colors/switchwall.sh"
 POLL_INTERVAL=1
 LOCK_FILE="/tmp/quickshell-locked"
 
