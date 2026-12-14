@@ -34,6 +34,13 @@ ApplicationWindow {
             ]
         },
         {
+            title: Translation.tr("Connectivity"),
+            subpages: [
+                { name: Translation.tr("Wi-Fi"), icon: "wifi", component: "modules/settings/WifiConfig.qml" },
+                { name: Translation.tr("Bluetooth"), icon: "bluetooth", component: "modules/settings/BluetoothConfig.qml" }
+            ]
+        },
+        {
             title: Translation.tr("Interface & style"),
             subpages: [
                 { name: Translation.tr("Desktop bar"), icon: "toast", iconRotation: 180, component: "modules/settings/BarConfig.qml" },
@@ -45,6 +52,7 @@ ApplicationWindow {
         {
             title: Translation.tr("System management"),
             subpages: [
+                { name: Translation.tr("Manage apps"), icon: "apps", component: "modules/settings/ManageAppsConfig.qml" },
                 { name: Translation.tr("Background services"), icon: "settings", component: "modules/settings/ServicesConfig.qml" },
                 { name: Translation.tr("About shell"), icon: "info", component: "modules/settings/About.qml" }
             ]

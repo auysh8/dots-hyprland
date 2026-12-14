@@ -6,8 +6,6 @@ import qs.modules.common.functions
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-// import Qt5Compat.GraphicalEffects  // Removed - not used and heavy to load
-import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell
 import Quickshell.Wayland
@@ -16,6 +14,13 @@ import Quickshell.Hyprland
 WindowDialog {
     id: root
     backgroundHeight: 600
+
+    readonly property var adapter: Bluetooth.defaultAdapter
+    // Same source as the quick toggle and the settings page, so the switch and
+    // the empty state never disagree about whether Bluetooth is on.
+    readonly property bool bluetoothOn: BluetoothStatus.enabled
+    readonly property bool discovering: root.adapter?.discovering ?? false
+    readonly property int deviceCount: BluetoothStatus.friendlyDeviceList.length
 
     ColumnLayout {
         Layout.fillWidth: true
@@ -44,14 +49,14 @@ WindowDialog {
         Layout.fillWidth: true
         Layout.leftMargin: 8
         Layout.rightMargin: 8
-        implicitHeight: 52
-        radius: 18
+        implicitHeight: 48
+        radius: Appearance.rounding.normal
         color: Appearance.colors.colLayer1
 
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 16
-            anchors.rightMargin: 12
+            anchors.rightMargin: 10
 
             StyledText {
                 Layout.fillWidth: true
@@ -63,7 +68,7 @@ WindowDialog {
 
             StyledSwitch {
                 id: bluetoothToggle
-                checked: BluetoothStatus.enabled
+                checked: root.bluetoothOn
                 scale: 0.9
 
                 onClicked: {
@@ -72,40 +77,111 @@ WindowDialog {
             }
         }
     }
-    Loader {
-        id: listLoader
-        Layout.fillHeight: true
+
+    Item {
         Layout.fillWidth: true
-        Layout.topMargin: 2
-        Layout.bottomMargin: 0
+        Layout.preferredHeight: 4
         Layout.leftMargin: 8
         Layout.rightMargin: 8
+        Layout.topMargin: -8
+        Layout.bottomMargin: -8
 
-        active: root.contentReady
+        StyledIndeterminateProgressBar {
+            anchors.fill: parent
+            visible: root.show && root.contentReady && root.discovering
+        }
+    }
 
-        sourceComponent: StyledListView {
-            clip: true
-            spacing: 8
-            animateAppearance: false
-            topMargin: 4
-            bottomMargin: 4
+    StyledListView {
+        visible: root.bluetoothOn && root.deviceCount > 0
+        Layout.fillHeight: true
+        Layout.fillWidth: true
+        Layout.margins: 8
+        clip: true
+        spacing: 4
+        animateAppearance: false
 
-            model: ScriptModel {
-                values: BluetoothStatus.friendlyDeviceList
+        model: ScriptModel {
+            values: BluetoothStatus.friendlyDeviceList
+        }
+        delegate: BluetoothDeviceItem {
+            required property BluetoothDevice modelData
+            device: modelData
+            width: ListView.view.width
+        }
+    }
+
+    Item {
+        visible: !root.bluetoothOn || root.deviceCount === 0
+        Layout.fillHeight: true
+        Layout.fillWidth: true
+        Layout.margins: 8
+
+        ColumnLayout {
+            anchors.centerIn: parent
+            width: parent.width - 32
+            spacing: 10
+
+            MaterialSymbol {
+                Layout.alignment: Qt.AlignHCenter
+                iconSize: 40
+                color: Appearance.colors.colSubtext
+                text: !BluetoothStatus.available
+                    ? "bluetooth_disabled"
+                    : !root.bluetoothOn
+                        ? "bluetooth_disabled"
+                        : root.discovering
+                            ? "bluetooth_searching"
+                            : "bluetooth"
             }
-            delegate: BluetoothDeviceItem {
-                required property BluetoothDevice modelData
-                device: modelData
-                width: ListView.view.width
+
+            StyledText {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                font.pixelSize: Appearance.font.pixelSize.normal
+                color: Appearance.colors.colOnSurface
+                text: !BluetoothStatus.available
+                    ? Translation.tr("Bluetooth isn't available")
+                    : !root.bluetoothOn
+                        ? Translation.tr("Bluetooth is off")
+                        : root.discovering
+                            ? Translation.tr("Looking for devices…")
+                            : Translation.tr("No devices found")
+            }
+
+            StyledText {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true
+                visible: BluetoothStatus.available && root.bluetoothOn && !root.discovering
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.colors.colSubtext
+                text: Translation.tr("Make sure your device is in pairing mode, then discover again")
+            }
+
+            DialogButton {
+                Layout.alignment: Qt.AlignHCenter
+                visible: BluetoothStatus.available && root.bluetoothOn && !root.discovering
+                buttonText: Translation.tr("Discover")
+                onClicked: {
+                    if (root.adapter)
+                        root.adapter.discovering = true;
+                }
             }
         }
     }
+
+    WindowDialogSeparator {}
+
     WindowDialogButtonRow {
         Layout.margins: 4
         DialogButton {
             buttonText: Translation.tr("Details")
             onClicked: {
-                Quickshell.execDetached(["bash", "-c", `${Config.options.apps.bluetooth}`]);
+                GlobalStates.openSettingsPage("BluetoothConfig.qml");
                 GlobalStates.sidebarRightOpen = false;
             }
         }

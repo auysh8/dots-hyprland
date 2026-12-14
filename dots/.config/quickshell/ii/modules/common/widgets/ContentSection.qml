@@ -10,12 +10,15 @@ ColumnLayout {
     property string title
     property string icon: ""
     property var bgColor: Appearance.colors.colSecondaryContainer
+    // Extra controls pinned to the far end of the title row (e.g. a Scan button).
+    property alias headerExtra: headerExtraContainer.data
     default property alias data: sectionContent.data
 
     Layout.fillWidth: true
     spacing: 6
 
     RowLayout {
+        Layout.fillWidth: true
         spacing: 6
         MaterialShapeWrappedMaterialSymbol {
             text: root.icon
@@ -24,10 +27,16 @@ ColumnLayout {
             color: bgColor
         }
         StyledText {
+            Layout.fillWidth: true
             text: root.title
             font.pixelSize: Appearance.font.pixelSize.larger
             font.weight: Font.Medium
             color: Appearance.colors.colOnSecondaryContainer
+            elide: Text.ElideRight
+        }
+        RowLayout {
+            id: headerExtraContainer
+            spacing: 8
         }
     }
     ColumnLayout {

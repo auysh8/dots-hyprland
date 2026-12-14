@@ -3,6 +3,8 @@
 * The source template is here: ~/.config/matugen/templates/gtk-4.0/gtk.css
 */
 
+@import url("roundness.css");
+
 @media (prefers-color-scheme: light) {
     /* Accents */
     @define-color accent_color {{colors.primary.light.hex}};
@@ -137,10 +139,6 @@ window {
   background: @window_bg_color;
 }
 
-.text-button {
-  border-radius: 999px;
-}
-
 .text-button,
 .text-button * {
   font-weight: 500;
@@ -150,27 +148,12 @@ splitbutton {
   background-color: transparent;
 }
 
-splitbutton button {
-  border-top-left-radius: 999px;
-  border-bottom-left-radius: 999px;
-  border-top-right-radius: 4px;
-  border-bottom-right-radius: 4px;
-}
-
 splitbutton separator {
   color: transparent;
 }
 
-splitbutton menubutton {
-  border-top-left-radius: 4px;
-  border-bottom-left-radius: 4px;
-  border-top-right-radius: 999px;
-  border-bottom-right-radius: 999px;
-}
-
 .popup-menu-item {
   background-color: transparent;
-  border-radius: 999px;
 }
 
 #NautilusPathBar #NautilusPathButton *,
@@ -237,19 +220,13 @@ splitbutton menubutton {
     background: @accent_vibrant_hover_color;
 }
 
-headerbar button {
-  border-radius: 999px;
-}
-
 headerbar >windowhandle box stack > box:nth-child(2) {
 	background: @accent_active_color;
-	border-radius: 8px;
 }
 
 .nautilus-list-view,
 .nautilus-grid-view {
   background: @secondary_sidebar_bg_color;
-  border-radius: 16px;
 }
 
 .navigation-sidebar row * {
@@ -259,7 +236,6 @@ headerbar >windowhandle box stack > box:nth-child(2) {
 }
 
 .navigation-sidebar row {
-  border-radius: 999px;
   padding: 2px;
 }
 
@@ -280,7 +256,6 @@ headerbar >windowhandle box stack > box:nth-child(2) {
 }
 
 banner widget {
-  border-radius: 16px 0 0 16px;
   margin-bottom: 8px;
   background-color: @secondary_sidebar_bg_color;
 }
@@ -292,7 +267,6 @@ banner widget {
 
 .boxed-list row {
   background: @card_bg_color;
-  border-radius: 4px;
   border: none;
   margin-bottom: 2px;
 }
@@ -314,7 +288,6 @@ banner widget {
 }
 
 .text-button.toggle {
-  border-radius: 4px;
   background-color: @surface_container_highest;
   margin-left: 2px;
 }
@@ -332,31 +305,12 @@ banner widget {
   font-weight: 400;
 }
 
-.boxed-list row:first-child {
-  border-radius: 16px 16px 4px 4px;
-}
-
 .boxed-list row:last-child {
-  border-radius: 4px 4px 16px 16px;
   margin-bottom: 0;
-}
-
-.text-button.toggle:first-child {
-  border-radius: 16px 4px 4px 16px;
-}
-
-.text-button.toggle:last-child {
-  border-radius: 4px 16px 16px 4px;
-}
-
-.boxed-list row:first-child:last-child,
-.text-button.toggle:first-child:last-child {
-  border-radius: 16px;
 }
 
 .text-button.toggle:checked {
   background-color: @accent_bg_color;
-  border-radius: 999px;
 }
 
 .text-button.toggle:checked * {
@@ -365,7 +319,6 @@ banner widget {
 }
 
 button.back {
-  border-radius: 999px;
   background-color: @accent_hover_color;
   padding-left: 4px;
   padding-right: 6px;
@@ -412,7 +365,6 @@ switch:checked slider {
 /* toast */
 
 toast {
-  border-radius: 999px;
   padding: 6px 6px 6px 10px;
   background-color: @inverse_surface;
   color: @inverse_on_surface;
@@ -459,7 +411,6 @@ tabbox tabboxchild tab,
 tabbox tabboxchild {
   background: transparent;
   padding: 0 8px 3px;
-  border-radius: 999px;
 }
 
 tabbox tabboxchild tab {
@@ -496,7 +447,6 @@ popover listview.view row,
 popover listview.view row:first-child,
 popover listview.view row:last-child {
   background: transparent;
-  border-radius: 8px;
 }
 
 popover contents,
@@ -566,6 +516,5 @@ popover.menu contents {
   background-color: rgba(80, 78, 92, 0.28);
   box-shadow: none;
   border: none;
-  border-radius: 12px;
 }
 

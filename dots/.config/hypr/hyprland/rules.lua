@@ -39,6 +39,9 @@ hl.window_rule({match = {class = "^(pavucontrol)$" },                        cen
 hl.window_rule({match = {class = "^(org.pulseaudio.pavucontrol)$" },         float = true})
 hl.window_rule({match = {class = "^(org.pulseaudio.pavucontrol)$" },         size = {"(monitor_w*0.45)", "(monitor_h*0.45)"} })
 hl.window_rule({match = {class = "^(org.pulseaudio.pavucontrol)$" },         center = true})
+hl.window_rule({match = {class = "^(com\\.saivert\\.pwvucontrol|pwvucontrol)$" }, float = true})
+hl.window_rule({match = {class = "^(com\\.saivert\\.pwvucontrol|pwvucontrol)$" }, size = {"(monitor_w*0.45)", "(monitor_h*0.45)"} })
+hl.window_rule({match = {class = "^(com\\.saivert\\.pwvucontrol|pwvucontrol)$" }, center = true})
 hl.window_rule({match = {class = "^(nm-connection-editor)$" },               float = true})
 hl.window_rule({match = {class = "^(nm-connection-editor)$" },               size = {"(monitor_w*0.45)", "(monitor_h*0.45)"} })
 hl.window_rule({match = {class = "^(nm-connection-editor)$" },               center = true})
@@ -50,6 +53,9 @@ hl.window_rule({match = {title = "^(illogical-impulse Settings)$" },         flo
 hl.window_rule({match = {title = ".*Shell conflicts.*" },                    float = true})
 hl.window_rule({match = {class = "org.freedesktop.impl.portal.desktop.kde" }, float = true})
 hl.window_rule({match = {class = "org.freedesktop.impl.portal.desktop.kde" }, size = {"(monitor_w*0.60)", "(monitor_h*0.65)"} })
+hl.window_rule({match = {class = "^(dev\\.noctalia\\.luciole-chooser)$" },     float = true})
+hl.window_rule({match = {class = "^(dev\\.noctalia\\.luciole-chooser)$" },     size = {"(monitor_w*0.60)", "(monitor_h*0.65)"} })
+hl.window_rule({match = {class = "^(dev\\.noctalia\\.luciole-chooser)$" },     center = true})
 hl.window_rule({match = {class = "^(Zotero)$" },                             float = true})
 hl.window_rule({match = {class = "^(Zotero)$" },                             size = {"(monitor_w*0.45)", "(monitor_h*0.45)"} })
 
@@ -89,7 +95,7 @@ hl.window_rule({match = {float = 0 }, no_shadow = true})
 
 -- Inhibit idle for media players and fullscreen windows (prevents sleep/lock when watching movies)
 hl.window_rule({ match = { class = "^(com\\.stremio\\.stremio|stremio)$" }, idle_inhibit = "focus" })
-hl.window_rule({ match = { class = "^(mpv|vlc|totem|celluloid)$" }, idle_inhibit = "focus" })
+hl.window_rule({ match = { class = "^(mpv|vlc|totem|celluloid|org\\.gnome\\.Showtime)$" }, idle_inhibit = "focus" })
 hl.window_rule({ match = { fullscreen = 1 }, idle_inhibit = "fullscreen" })
 
 -- ######## Workspace rules ########

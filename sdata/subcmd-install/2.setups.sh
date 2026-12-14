@@ -79,6 +79,17 @@ function install_app_remover(){
     v sudo install -Dm644 "${polkit_dir}/50-app-remover.rules" /etc/polkit-1/rules.d/50-app-remover.rules
   fi
 }
+
+function setup_geoclue(){
+  local geoclue_conf="${REPO_ROOT}/sdata/geoclue/99-beacondb.conf"
+  if [[ -f "$geoclue_conf" ]]; then
+    printf "${STY_CYAN}[$0]: Configuring GeoClue to use BeaconDB only...${STY_RST}\n"
+    v sudo install -Dm644 "$geoclue_conf" /etc/geoclue/conf.d/99-beacondb.conf
+    if [[ -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet geoclue.service; then
+      v sudo systemctl restart geoclue.service
+    fi
+  fi
+}
 #####################################################################################
 # These python packages are installed using uv into the venv (virtual environment). Once the folder of the venv gets deleted, they are all gone cleanly. So it's considered as setups, not dependencies.
 showfun install-python-packages
@@ -92,6 +103,9 @@ v compile_native_helpers
 
 showfun install_app_remover
 v install_app_remover
+
+showfun setup_geoclue
+v setup_geoclue
 
 if [[ -d /run/systemd/system ]]; then
   if systemctl --version >/dev/null 2>&1; then
@@ -172,6 +186,14 @@ if [[ "$OS_GROUP_ID" == "gentoo" ]]; then
   v sudo chown -R $(whoami):$(whoami) ~/.local/
 fi
 
-v gsettings set org.gnome.desktop.interface font-name 'Google Sans Flex Medium 11 @opsz=11,wght=500'
+v gsettings set org.gnome.desktop.interface font-name 'Sora 10.5'
+v gsettings set org.gnome.desktop.interface document-font-name 'Readex Pro 11'
+v gsettings set org.gnome.desktop.interface monospace-font-name 'JetBrainsMono Nerd Font 10'
 v gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
+v gsettings set org.gnome.desktop.wm.preferences button-layout ':'
+v xdg-mime default dev.noctalia.luciole.desktop inode/directory
+v xdg-mime default com.interversehq.qView.desktop image/png image/jpeg image/webp image/gif image/bmp image/avif image/heif image/svg+xml image/tiff image/x-icns
+v xdg-mime default org.gnome.Showtime.desktop video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo video/ogg
+v xdg-mime default org.gnome.FileRoller.desktop application/zip application/x-tar application/gzip application/x-bzip2 application/x-xz application/x-7z-compressed application/vnd.rar application/zstd
+v xdg-mime default org.pwmt.zathura.desktop application/pdf
 v kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Darkly

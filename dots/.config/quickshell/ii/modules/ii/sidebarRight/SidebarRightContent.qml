@@ -70,14 +70,16 @@ Item {
         border.color: Appearance.colors.colLayer0Border
         radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
-        property real blurRadius: root.anyDialogOpen ? 48 : 0
-        Behavior on blurRadius { NumberAnimation { duration: 300; easing.type: Easing.OutQuad } }
+        property real blurRadius: root.anyDialogOpen ? 32 : 0
+        Behavior on blurRadius { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
         layer.enabled: blurRadius > 0
+        // Half-res blur texture cuts GPU fillrate ~4x with identical heavy-blur visuals.
+        layer.textureSize: Qt.size(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)))
         layer.effect: MultiEffect {
             autoPaddingEnabled: false
             blurEnabled: true
-            blurMax: 48
-            blur: sidebarRightBackground.blurRadius / 48
+            blurMax: 32
+            blur: sidebarRightBackground.blurRadius / 32
             saturation: root.anyDialogOpen ? -0.4 : 0.0
             brightness: root.anyDialogOpen ? -0.05 : 0.0
         }
@@ -161,10 +163,13 @@ Item {
         }
         Timer {
             id: bluetoothStartTimer
-            interval: 150
+            // Wait for the dialog open morph (350ms) to finish before starting discovery.
+            interval: 360
             onTriggered: {
-                Bluetooth.defaultAdapter.enabled = true;
-                Bluetooth.defaultAdapter.discovering = true;
+                if (Bluetooth.defaultAdapter) {
+                    Bluetooth.defaultAdapter.enabled = true;
+                    Bluetooth.defaultAdapter.discovering = true;
+                }
             }
         }
         Timer {
@@ -196,7 +201,8 @@ Item {
         }
         Timer {
             id: wifiStartTimer
-            interval: 150
+            // Wait for the dialog open morph (350ms) to finish before triggering a rescan.
+            interval: 360
             onTriggered: {
                 if (Network.wifiEnabled) {
                     Network.rescanWifi();

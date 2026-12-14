@@ -1,53 +1,67 @@
 import qs.modules.common
 import QtQuick
-import QtQuick.Controls.Material
 import QtQuick.Controls
 
 /**
- * Material 3 styled TextArea (filled style)
- * https://m3.material.io/components/text-fields/overview
- * Note: We don't use NativeRendering because it makes the small placeholder text look weird
+ * Material 3 Expressive filled TextArea.
+ * Rounded tonal surface with animated primary focus ring.
  */
 TextArea {
     id: root
-    Material.theme: Material.System
-    Material.accent: Appearance.m3colors.m3primary
-    Material.primary: Appearance.m3colors.m3primary
-    Material.background: Appearance.m3colors.m3surface
-    Material.foreground: Appearance.m3colors.m3onSurface
-    Material.containerStyle: Material.Filled
-    renderType: Text.QtRendering
 
-    selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
+    property real cornerRadius: Appearance.rounding.small
+    property color colBackground: Appearance.colors.colLayer2
+    property color colBackgroundHover: Appearance.colors.colLayer2Hover
+    property color colBackgroundFocused: Appearance.m3colors.m3surfaceContainerHighest
+    property color colBorder: Appearance.colors.colOutlineVariant
+    property color colBorderFocused: Appearance.colors.colPrimary
+
+    leftPadding: 14
+    rightPadding: 14
+    topPadding: 10
+    bottomPadding: 10
+
+    color: Appearance.colors.colOnLayer1
+    selectedTextColor: Appearance.colors.colOnSecondaryContainer
     selectionColor: Appearance.colors.colSecondaryContainer
-    placeholderTextColor: Appearance.m3colors.m3outline
+    placeholderTextColor: Appearance.colors.colSubtext
+    renderType: Text.NativeRendering
+    selectByMouse: true
+    verticalAlignment: TextEdit.AlignVCenter
+    wrapMode: TextEdit.Wrap
 
     background: Rectangle {
-        implicitHeight: 56
-        color: Appearance.m3colors.m3surface
-        topLeftRadius: 4
-        topRightRadius: 4
-        Rectangle {
-            anchors {
-                left: parent.left
-                right: parent.right
-                bottom: parent.bottom
-            }
-            height: 1
-            color: root.focus ? Appearance.m3colors.m3primary : 
-                root.hovered ? Appearance.m3colors.m3outline : Appearance.m3colors.m3outlineVariant
+        implicitHeight: 44
+        radius: root.cornerRadius
+        color: root.activeFocus
+            ? root.colBackgroundFocused
+            : (root.hovered ? root.colBackgroundHover : root.colBackground)
+        border.width: root.activeFocus ? 2 : (root.hovered ? 1 : 0)
+        border.color: root.activeFocus ? root.colBorderFocused : root.colBorder
+        opacity: root.enabled ? 1 : 0.45
 
-            Behavior on color {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
+        Behavior on color {
+            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+        }
+        Behavior on border.color {
+            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+        }
+        Behavior on border.width {
+            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
         }
     }
 
     font {
         family: Appearance.font.family.main
-        pixelSize: Appearance?.font.pixelSize.small ?? 15
+        pixelSize: Appearance?.font.pixelSize.small ?? 14
         hintingPreference: Font.PreferFullHinting
         variableAxes: Appearance.font.variableAxes.main
     }
-    wrapMode: TextEdit.Wrap
+
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: true
+        cursorShape: Qt.IBeamCursor
+    }
 }

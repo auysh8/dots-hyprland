@@ -31,6 +31,11 @@ Singleton {
             return 1;
         return b.strength - a.strength;
     })
+    // Wi-Fi connection profiles known to NetworkManager, by name.
+    property var savedConnectionNames: new Set()
+    // Saved but not connected, and seen but not saved.
+    readonly property list<var> savedNetworks: friendlyWifiNetworks.filter(n => n.isSaved && !n.active)
+    readonly property list<var> availableNetworks: friendlyWifiNetworks.filter(n => !n.isSaved && !n.active)
     property string wifiStatus: "disconnected"
 
     property string networkName: ""
@@ -71,6 +76,21 @@ Singleton {
         }
     }
 
+    // Reading the list takes a while, and asking for it again while it runs
+    // would be lost: setting running while running does nothing. A request made
+    // in the meantime is remembered and served once the read is done, so a scan
+    // that finishes mid-read is never thrown away.
+    property bool networksRefreshQueued: false
+
+    function refreshNetworks(): void {
+        if (getNetworks.running) {
+            root.networksRefreshQueued = true;
+            return;
+        }
+        root.networksRefreshQueued = false;
+        getNetworks.running = true;
+    }
+
     // Control
     function enableWifi(enabled = true): void {
         const cmd = enabled ? "on" : "off";
@@ -95,6 +115,7 @@ Singleton {
 
     function connectToWifiNetwork(accessPoint: WifiAccessPoint): void {
         accessPoint.askingPassword = false;
+        accessPoint.connectionError = "";
         root.wifiConnectTarget = accessPoint;
         // We use this instead of `nmcli connection up SSID` because this also creates a connection profile
         connectProc.exec(["nmcli", "dev", "wifi", "connect", accessPoint.ssid])
@@ -105,6 +126,21 @@ Singleton {
         if (active) disconnectProc.exec(["nmcli", "connection", "down", active.ssid]);
     }
 
+    function forgetWifiNetwork(accessPoint: WifiAccessPoint): void {
+        // Use a process so the deletion is complete before the list is redone.
+        forgetProc.exec(["nmcli", "connection", "delete", accessPoint.ssid]);
+    }
+
+    function cancelConnection(): void {
+        if (root.wifiConnectTarget) {
+            root.wifiConnectTarget.askingPassword = false;
+            root.wifiConnectTarget.connectionError = "";
+        }
+        connectProc.signal(15);
+        changePasswordProc.signal(15);
+        root.wifiConnectTarget = null;
+    }
+
     function openPublicWifiPortal() {
         Quickshell.execDetached(["xdg-open", "https://nmcheck.gnome.org/"]) // From some StackExchange thread, seems to work
     }
@@ -112,12 +148,22 @@ Singleton {
     function changePassword(network: WifiAccessPoint, password: string, username = ""): void {
         // TODO: enterprise wifi with username
         network.askingPassword = false;
+        network.connectionError = "";
+        root.wifiConnectTarget = network;
         changePasswordProc.exec({
             "environment": {
                 "PASSWORD": password,
                 "SSID": network.ssid
             },
-            "command": ["bash", "-c", 'nmcli connection modify "$SSID" wifi-sec.psk "$PASSWORD"']
+            // Update the saved profile when there is one, otherwise make a new one.
+            "command": ["bash", "-c", `
+                if nmcli connection show "$SSID" &>/dev/null; then
+                    nmcli connection modify "$SSID" wifi-sec.psk "$PASSWORD" && \
+                    nmcli connection up "$SSID"
+                else
+                    nmcli dev wifi connect "$SSID" password "$PASSWORD"
+                fi
+            `]
         })
     }
 
@@ -129,7 +175,7 @@ Singleton {
                 wifiEnableRescanTimer.restart();
             } else {
                 root.wifiScanning = false;
-                getNetworks.running = true;
+                root.refreshNetworks();
             }
         }
     }
@@ -143,19 +189,22 @@ Singleton {
 
     Process {
         id: connectProc
+        property string errorText: ""
         environment: ({
             LANG: "C",
             LC_ALL: "C"
         })
+        onStarted: connectProc.errorText = ""
         stdout: SplitParser {
             onRead: line => {
                 // print(line)
-                getNetworks.running = true
+                root.refreshNetworks()
             }
         }
         stderr: SplitParser {
             onRead: line => {
                 // print("err:", line)
+                connectProc.errorText += line + "\n"
                 if (line.includes("Secrets were required") && root.wifiConnectTarget) {
                     root.wifiConnectTarget.askingPassword = true
                 }
@@ -164,23 +213,46 @@ Singleton {
         onExited: (exitCode, exitStatus) => {
             if (root.wifiConnectTarget) {
                 root.wifiConnectTarget.askingPassword = (exitCode !== 0)
+                if (exitCode !== 0) {
+                    const lastLine = connectProc.errorText.trim().split("\n").pop() ?? ""
+                    root.wifiConnectTarget.connectionError = lastLine.replace(/^Error:\s*/, "")
+                }
             }
             root.wifiConnectTarget = null
+            savedConnectionsProc.running = true
         }
     }
 
     Process {
         id: disconnectProc
         stdout: SplitParser {
-            onRead: getNetworks.running = true
+            onRead: root.refreshNetworks()
+        }
+        onExited: savedConnectionsProc.running = true
+    }
+
+    Process {
+        id: forgetProc
+        onExited: {
+            savedConnectionsProc.running = true;
+            root.refreshNetworks();
         }
     }
 
     Process {
         id: changePasswordProc
-        onExited: { // Re-attempt connection after changing password
-            connectProc.running = false
-            connectProc.running = true
+        stderr: StdioCollector {
+            id: changePasswordErr
+        }
+        onExited: (exitCode, exitStatus) => {
+            if (root.wifiConnectTarget && exitCode !== 0) {
+                const lastLine = changePasswordErr.text.trim().split("\n").pop() ?? ""
+                root.wifiConnectTarget.connectionError = lastLine.replace(/^Error:\s*/, "")
+            }
+            root.wifiConnectTarget = null
+            root.refreshNetworks()
+            root.update()
+            savedConnectionsProc.running = true
         }
     }
 
@@ -189,7 +261,7 @@ Singleton {
         command: ["nmcli", "dev", "wifi", "list", "--rescan", "yes"]
         onExited: {
             wifiScanning = false;
-            getNetworks.running = true;
+            root.refreshNetworks();
         }
     }
 
@@ -344,6 +416,39 @@ Singleton {
     }
 
     Process {
+        id: savedConnectionsProc
+        // NAME (escaped) + TYPE. TYPE has no colons, so the first one splits.
+        command: ["nmcli", "-t", "-f", "TYPE,NAME", "connection", "show"]
+        environment: ({
+            LANG: "C",
+            LC_ALL: "C"
+        })
+        Component.onCompleted: running = true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const names = new Set();
+                for (const line of text.trim().split("\n")) {
+                    if (line.length === 0)
+                        continue;
+                    const parts = line.split(":");
+                    const type = parts.shift();
+                    if (type !== "802-11-wireless")
+                        continue;
+                    const name = parts.join(":").replace(/\\:/g, ":").replace(/\\\\/g, "\\");
+                    names.add(name);
+                }
+                root.savedConnectionNames = names;
+                // Apply to the rows already on screen, so a network's isSaved
+                // does not wait for the next scan.
+                for (const network of root.wifiNetworks)
+                    network.lastIpcObject = Object.assign({}, network.lastIpcObject, { isSaved: names.has(network.ssid) });
+                // Then redo them from a fresh scan.
+                root.refreshNetworks();
+            }
+        }
+    }
+
+    Process {
         id: getNetworks
         running: true
         command: ["nmcli", "-g", "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY", "d", "w"]
@@ -351,6 +456,12 @@ Singleton {
             LANG: "C",
             LC_ALL: "C"
         })
+        // A read asked for while this one was running is served now that the
+        // output has been parsed.
+        onExited: {
+            if (root.networksRefreshQueued)
+                Qt.callLater(root.refreshNetworks);
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 const PLACEHOLDER = "STRINGWHICHHOPEFULLYWONTBEUSED";
@@ -365,7 +476,8 @@ Singleton {
                         frequency: parseInt(net[2]),
                         ssid: net[3],
                         bssid: net[4]?.replace(rep2, ":") ?? "",
-                        security: net[5] || ""
+                        security: net[5] || "",
+                        isSaved: root.savedConnectionNames.has(net[3])
                     };
                 }).filter(n => n.ssid && n.ssid.length > 0);
 

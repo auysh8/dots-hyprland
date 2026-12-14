@@ -12,7 +12,20 @@ Singleton {
     property int _deviceChangeRevision: 0
 
     function _notifyDeviceChange() {
+        _deviceChangeCoalesceTimer.stop();
         _deviceChangeRevision++;
+    }
+
+    function _scheduleDeviceChange() {
+        if (!_deviceChangeCoalesceTimer.running)
+            _deviceChangeCoalesceTimer.start();
+    }
+
+    Timer {
+        id: _deviceChangeCoalesceTimer
+        interval: 150
+        repeat: false
+        onTriggered: root._deviceChangeRevision++
     }
 
     Connections {
@@ -47,12 +60,12 @@ Singleton {
                     target: modelData
                     function onConnectedChanged() { root._notifyDeviceChange(); }
                     function onPairedChanged() { root._notifyDeviceChange(); }
-                    function onNameChanged() { root._notifyDeviceChange(); }
+                    function onNameChanged() { root._scheduleDeviceChange(); }
                 }
             }
         }
-        onObjectAdded: root._notifyDeviceChange()
-        onObjectRemoved: root._notifyDeviceChange()
+        onObjectAdded: root._scheduleDeviceChange()
+        onObjectRemoved: root._scheduleDeviceChange()
     }
 
     readonly property bool available: {
@@ -113,6 +126,19 @@ Singleton {
         } else {
             root.setEnabled(enable);
         }
+    }
+
+    function connectDevice(device) {
+        if (!device)
+            return;
+        device.trusted = true;
+        device.connect();
+    }
+
+    function disconnectDevice(device) {
+        if (!device)
+            return;
+        device.disconnect();
     }
 
     Process {

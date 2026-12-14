@@ -45,6 +45,16 @@ Singleton {
     property real desktopMenuY: 0
     property bool widgetPickerOpen: false
     property bool settingsModalOpen: false
+    // A settings page to open the next time the window is shown, by file name
+    // (e.g. "WifiConfig.qml"). Cleared when the window closes.
+    property string pendingSettingsPage: ""
+
+    function openSettingsPage(page) {
+        // Bounce through empty so asking for the page already pending still
+        // counts as a change.
+        root.pendingSettingsPage = "";
+        root.pendingSettingsPage = page;
+    }
 
     onSidebarRightOpenChanged: {
         root.superReleaseMightTrigger = false;
