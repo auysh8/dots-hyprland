@@ -328,13 +328,13 @@ Scope {
                                 islandContainer.modeOverride = 0;
                             return;
                         }
-                        if (s !== "scanning" && s !== "verified" && s !== "failed")
+                        if (s !== "scanning" && s !== "center" && s !== "left" && s !== "right" && s !== "verified" && s !== "failed")
                             return;
                         modeTimer.stop();
                         islandContainer.faceIdState = s;
                         islandContainer.modeOverride = 5;
-                        if (s === "scanning") {
-                            faceIdTimer.interval = 10000;
+                        if (s === "scanning" || s === "center" || s === "left" || s === "right") {
+                            faceIdTimer.interval = 12000;
                         } else if (s === "verified") {
                             faceIdTimer.interval = 1200;
                         } else {
@@ -2499,7 +2499,10 @@ Scope {
                             readonly property string state: islandContainer.faceIdState
                             readonly property bool isVerified: state === "verified"
                             readonly property bool isFailed: state === "failed"
-                            readonly property bool isScanning: state === "scanning"
+                            readonly property bool isLeft: state === "left"
+                            readonly property bool isRight: state === "right"
+                            readonly property bool isCenter: state === "center"
+                            readonly property bool isScanning: state === "scanning" || isCenter || isLeft || isRight
                             readonly property color accentColor: isFailed
                                 ? Appearance.colors.colError
                                 : (isVerified ? (Appearance.m3colors.m3success || Appearance.colors.colPrimary) : Appearance.colors.colPrimary)
@@ -2524,9 +2527,17 @@ Scope {
                                 MaterialSymbol {
                                     id: faceIdIcon
                                     anchors.centerIn: parent
+                                    anchors.horizontalCenterOffset: faceIdCol.isLeft ? -5 : (faceIdCol.isRight ? 5 : 0)
+                                    Behavior on anchors.horizontalCenterOffset {
+                                        NumberAnimation { duration: 240; easing.type: Easing.OutBack }
+                                    }
                                     iconSize: faceIdCol.isVerified ? 40 : 38
                                     fill: faceIdCol.isVerified ? 1 : 0
-                                    text: faceIdCol.isVerified ? "check_circle" : "face"
+                                    text: faceIdCol.isVerified
+                                        ? "check_circle"
+                                        : (faceIdCol.isLeft
+                                            ? "arrow_back"
+                                            : (faceIdCol.isRight ? "arrow_forward" : "face"))
                                     color: faceIdCol.accentColor
 
                                     property real pulseFactor: 1.0
@@ -2561,7 +2572,13 @@ Scope {
                                 color: faceIdCol.isFailed ? Appearance.colors.colError : Appearance.colors.colOnSurface
                                 text: faceIdCol.isVerified
                                     ? Translation.tr("Verified")
-                                    : (faceIdCol.isFailed ? Translation.tr("Use password") : Translation.tr("Face ID"))
+                                    : (faceIdCol.isFailed
+                                        ? Translation.tr("Use password")
+                                        : (faceIdCol.isLeft
+                                            ? Translation.tr("Turn left")
+                                            : (faceIdCol.isRight
+                                                ? Translation.tr("Turn right")
+                                                : (faceIdCol.isCenter ? Translation.tr("Look straight") : Translation.tr("Face ID")))))
                                 Behavior on color {
                                     ColorAnimation { duration: 180 }
                                 }

@@ -108,30 +108,147 @@ ContentPage {
         icon: "badge"
         title: Translation.tr("Enrolled faces")
 
-        // Enroll row
-        ConfigRow {
+        // Enroll buttons row (scan first, label after)
+        RowLayout {
             Layout.fillWidth: true
-            MaterialTextField {
-                id: labelInput
+            spacing: 8
+
+            RippleButtonWithIcon {
                 Layout.fillWidth: true
+                materialIcon: FaceIdService.multiAngleEnrolling ? "progress_activity" : "360"
+                mainText: FaceIdService.multiAngleEnrolling
+                    ? Translation.tr("Scanning angles...")
+                    : Translation.tr("Multi-angle scan (Straight • Left • Right)")
                 enabled: FaceIdService.installed && FaceIdService.helperInstalled && !FaceIdService.busy
-                placeholderText: Translation.tr("Label (e.g. glasses, no-glasses, lowlight)")
-                onAccepted: {
-                    if (enrollBtn.enabled) {
-                        FaceIdService.enroll(labelInput.text);
-                        labelInput.text = "";
+                onClicked: FaceIdService.enrollMulti()
+            }
+
+            RippleButtonWithIcon {
+                materialIcon: (FaceIdService.enrolling && !FaceIdService.multiAngleEnrolling) ? "progress_activity" : "add_a_photo"
+                mainText: (FaceIdService.enrolling && !FaceIdService.multiAngleEnrolling)
+                    ? Translation.tr("Scanning...")
+                    : Translation.tr("Quick scan")
+                enabled: FaceIdService.installed && FaceIdService.helperInstalled && !FaceIdService.busy
+                onClicked: FaceIdService.enroll("")
+                StyledToolTip {
+                    text: Translation.tr("Single straight-ahead scan using stock howdy add")
+                }
+            }
+        }
+
+        // Guided 3-step angle progress pills
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            visible: FaceIdService.multiAngleEnrolling
+
+            Repeater {
+                model: [
+                    { key: "center", label: Translation.tr("Straight") },
+                    { key: "left", label: Translation.tr("Slightly left") },
+                    { key: "right", label: Translation.tr("Slightly right") }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    readonly property bool isDone: FaceIdService.capturedSteps.includes(modelData.key)
+                    readonly property bool isActive: FaceIdService.enrollStep === modelData.key && !isDone
+                    Layout.fillWidth: true
+                    implicitHeight: 36
+                    radius: Appearance.rounding.small
+                    color: isDone
+                        ? Appearance.colors.colPrimaryContainer
+                        : (isActive ? Appearance.colors.colSecondaryContainer : Appearance.colors.colLayer2)
+
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        MaterialSymbol {
+                            iconSize: 16
+                            fill: isDone ? 1 : 0
+                            text: isDone ? "check_circle" : (isActive ? "face" : "radio_button_unchecked")
+                            color: isDone
+                                ? Appearance.colors.colPrimary
+                                : (isActive ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colSubtext)
+                        }
+                        StyledText {
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.weight: (isDone || isActive) ? Font.DemiBold : Font.Normal
+                            color: isDone
+                                ? Appearance.colors.colOnPrimaryContainer
+                                : (isActive ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colSubtext)
+                            text: modelData.label
+                        }
+                    }
+                }
+            }
+        }
+
+        // Post-scan / Rename inline prompt
+        Rectangle {
+            id: labelPromptCard
+            Layout.fillWidth: true
+            visible: FaceIdService.pendingLabelModelId >= 0
+            implicitHeight: labelPromptCol.implicitHeight + 20
+            radius: Appearance.rounding.small
+            color: Appearance.colors.colSecondaryContainer
+
+            Connections {
+                target: FaceIdService
+                function onPendingLabelModelIdChanged() {
+                    if (FaceIdService.pendingLabelModelId >= 0) {
+                        renameInput.text = FaceIdService.pendingLabelCurrent || "";
+                        renameInput.forceActiveFocus();
                     }
                 }
             }
 
-            RippleButtonWithIcon {
-                id: enrollBtn
-                materialIcon: FaceIdService.enrolling ? "progress_activity" : "add_a_photo"
-                mainText: FaceIdService.enrolling ? Translation.tr("Scanning...") : Translation.tr("Enroll face")
-                enabled: FaceIdService.installed && FaceIdService.helperInstalled && !FaceIdService.busy
-                onClicked: {
-                    FaceIdService.enroll(labelInput.text);
-                    labelInput.text = "";
+            ColumnLayout {
+                id: labelPromptCol
+                anchors {
+                    fill: parent
+                    margins: 10
+                }
+                spacing: 8
+
+                StyledText {
+                    Layout.fillWidth: true
+                    font.weight: Font.DemiBold
+                    color: Appearance.colors.colOnSecondaryContainer
+                    text: FaceIdService.pendingLabelCurrent
+                        ? Translation.tr("Rename face model ID %1").arg(FaceIdService.pendingLabelModelId)
+                        : Translation.tr("Name your new face (ID %1)").arg(FaceIdService.pendingLabelModelId)
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    MaterialTextField {
+                        id: renameInput
+                        Layout.fillWidth: true
+                        enabled: !FaceIdService.busy
+                        placeholderText: Translation.tr("e.g. glasses, no-glasses, lowlight")
+                        onAccepted: {
+                            if (renameInput.text.trim().length > 0 && !FaceIdService.busy) {
+                                FaceIdService.renameModel(FaceIdService.pendingLabelModelId, renameInput.text);
+                            }
+                        }
+                    }
+
+                    RippleButtonWithIcon {
+                        materialIcon: "check"
+                        mainText: Translation.tr("Save")
+                        enabled: renameInput.text.trim().length > 0 && !FaceIdService.busy
+                        onClicked: FaceIdService.renameModel(FaceIdService.pendingLabelModelId, renameInput.text)
+                    }
+
+                    RippleButtonWithIcon {
+                        materialIcon: "close"
+                        mainText: Translation.tr("Skip")
+                        enabled: !FaceIdService.busy
+                        onClicked: FaceIdService.dismissPendingLabel()
+                    }
                 }
             }
         }
@@ -244,7 +361,27 @@ ContentPage {
                                 Layout.fillWidth: true
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 color: Appearance.colors.colSubtext
-                                text: `ID ${modelData.id}` + (modelData.dateText ? `  •  ${modelData.dateText}` : "")
+                                text: `ID ${modelData.id}`
+                                    + (modelData.angleCount > 1 ? `  •  ${modelData.angleCount} angles` : "")
+                                    + (modelData.dateText ? `  •  ${modelData.dateText}` : "")
+                            }
+                        }
+
+                        RippleButton {
+                            implicitWidth: 36
+                            implicitHeight: 36
+                            buttonRadius: 10
+                            enabled: FaceIdService.helperInstalled && !FaceIdService.busy
+                            colBackgroundHover: Appearance.colors.colLayer3
+                            onClicked: FaceIdService.startRenameModel(modelData.id, modelData.label)
+                            contentItem: MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "edit"
+                                iconSize: 18
+                                color: Appearance.colors.colOnLayer2
+                            }
+                            StyledToolTip {
+                                text: Translation.tr("Rename this face model")
                             }
                         }
 

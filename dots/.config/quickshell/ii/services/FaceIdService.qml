@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services
 
 Singleton {
     id: root
@@ -26,8 +27,30 @@ Singleton {
     property bool loading: false
     property bool busy: false
     property bool enrolling: false
+    property bool multiAngleEnrolling: false
+    property string enrollStep: "" // "", "center", "left", "right"
+    property var capturedSteps: []
+    property int pendingLabelModelId: -1
+    property string pendingLabelCurrent: ""
+    property bool _promptLabelAfterRefresh: false
+    property string _lastMultiErr: ""
+    property int _multiDoneId: -1
+    property string _actionOutBuf: ""
     property string lastStatus: ""
     property string lastError: ""
+
+    function notifyIsland(state) {
+        Quickshell.execDetached(["qs", "-c", "ii", "ipc", "call", "dynamicIsland", "faceId", state]);
+    }
+
+    Connections {
+        target: PolkitService
+        function onActiveChanged() {
+            if (root.enrolling && !PolkitService.active) {
+                root.notifyIsland("scanning");
+            }
+        }
+    }
 
     readonly property string statusScript: `
 import configparser, datetime, glob, json, os, shutil, pwd
@@ -84,7 +107,8 @@ if os.path.isfile(model_path):
                     "id": int(entry.get("id", 0)),
                     "label": str(entry.get("label", "")),
                     "time": ts,
-                    "dateText": dt
+                    "dateText": dt,
+                    "angleCount": len(entry.get("data", [])) if isinstance(entry.get("data"), list) else 1
                 })
     except Exception:
         pass
@@ -132,7 +156,7 @@ print(json.dumps({
         refreshProc.running = true;
     }
 
-    function runAction(args, statusHint, isEnroll) {
+    function runAction(args, statusHint, isEnroll, isMulti) {
         if (actionProc.running) return;
         if (!root.helperInstalled) {
             root.lastError = "Helper /usr/local/bin/howdy-manager is not installed yet.";
@@ -140,17 +164,65 @@ print(json.dumps({
         }
         root.busy = true;
         root.enrolling = Boolean(isEnroll);
+        root.multiAngleEnrolling = Boolean(isMulti);
+        root.enrollStep = "";
+        root.capturedSteps = [];
+        root._lastMultiErr = "";
+        root._multiDoneId = -1;
+        root._actionOutBuf = "";
         root.lastError = "";
         root.lastStatus = statusHint || "";
         actionProc.isEnroll = Boolean(isEnroll);
+        actionProc.isMulti = Boolean(isMulti);
+        actionProc.isRename = (args[0] === "rename");
         actionProc.command = ["pkexec", root.helperPath].concat(args);
         actionProc.running = true;
+        if (isEnroll && !PolkitService.active) {
+            enrollStartPopupTimer.restart();
+        }
+    }
+
+    Timer {
+        id: enrollStartPopupTimer
+        interval: 250
+        repeat: false
+        onTriggered: {
+            if (root.enrolling && !PolkitService.active) {
+                root.notifyIsland("scanning");
+            }
+        }
     }
 
     function enroll(label) {
         const clean = (label || "").trim();
         const args = clean.length > 0 ? ["add", clean] : ["add"];
-        root.runAction(args, "Look straight at the camera...", true);
+        root.pendingLabelModelId = -1;
+        root.pendingLabelCurrent = "";
+        root._promptLabelAfterRefresh = (clean.length === 0);
+        root.runAction(args, "Look straight at the camera...", true, false);
+    }
+
+    function enrollMulti() {
+        root.pendingLabelModelId = -1;
+        root.pendingLabelCurrent = "";
+        root._promptLabelAfterRefresh = false;
+        root.runAction(["enroll-multi"], "Preparing multi-angle scan...", true, true);
+    }
+
+    function startRenameModel(id, currentLabel) {
+        root.pendingLabelModelId = Number(id);
+        root.pendingLabelCurrent = String(currentLabel || "");
+    }
+
+    function dismissPendingLabel() {
+        root.pendingLabelModelId = -1;
+        root.pendingLabelCurrent = "";
+    }
+
+    function renameModel(id, label) {
+        const clean = (label || "").trim();
+        if (clean.length === 0) return;
+        root.runAction(["rename", String(id), clean], "Saving face label...", false, false);
     }
 
     function removeModel(id) {
@@ -197,6 +269,12 @@ print(json.dumps({
                     root.darkThreshold = Number(data.darkThreshold ?? 60);
                     root.models = Array.isArray(data.models) ? data.models : [];
                     root.cameras = Array.isArray(data.cameras) ? data.cameras : [];
+                    if (root._promptLabelAfterRefresh && root.models.length > 0) {
+                        root._promptLabelAfterRefresh = false;
+                        const newest = root.models[root.models.length - 1];
+                        root.pendingLabelModelId = Number(newest.id);
+                        root.pendingLabelCurrent = "";
+                    }
                 } catch (e) {
                     console.warn("[FaceIdService] failed to parse status:", e);
                 }
@@ -210,25 +288,82 @@ print(json.dumps({
     Process {
         id: actionProc
         property bool isEnroll: false
-        stdout: StdioCollector { id: actionOut }
+        property bool isMulti: false
+        property bool isRename: false
+        stdout: SplitParser {
+            onRead: line => {
+                const msg = (line || "").trim();
+                if (!msg) return;
+                root._actionOutBuf = msg;
+                if (msg.startsWith("STEP:")) {
+                    const step = msg.slice(5);
+                    root.enrollStep = step;
+                    if (step === "center") {
+                        root.lastStatus = "Look straight at the camera...";
+                        root.notifyIsland("center");
+                    } else if (step === "left") {
+                        root.lastStatus = "Turn your head slightly left...";
+                        root.notifyIsland("left");
+                    } else if (step === "right") {
+                        root.lastStatus = "Turn your head slightly right...";
+                        root.notifyIsland("right");
+                    }
+                } else if (msg.startsWith("HINT:")) {
+                    root.lastStatus = msg.slice(5);
+                } else if (msg.startsWith("CAPTURED:")) {
+                    const step = msg.slice(9);
+                    if (!root.capturedSteps.includes(step)) {
+                        root.capturedSteps = root.capturedSteps.concat([step]);
+                    }
+                } else if (msg.startsWith("DONE:")) {
+                    root._multiDoneId = parseInt(msg.slice(5), 10);
+                } else if (msg.startsWith("ERR:")) {
+                    root._lastMultiErr = msg.slice(4);
+                }
+            }
+        }
         stderr: StdioCollector { id: actionErr }
         onExited: (exitCode, exitStatus) => {
             const wasEnroll = actionProc.isEnroll;
+            const wasMulti = actionProc.isMulti;
+            const wasRename = actionProc.isRename;
+            enrollStartPopupTimer.stop();
             root.busy = false;
             root.enrolling = false;
+            root.multiAngleEnrolling = false;
+            root.enrollStep = "";
             actionProc.isEnroll = false;
+            actionProc.isMulti = false;
+            actionProc.isRename = false;
 
-            const outTxt = (actionOut.text || "").trim();
+            const outTxt = (root._actionOutBuf || "").trim();
             const errTxt = (actionErr.text || "").trim();
             if (exitCode === 0) {
                 root.lastError = "";
-                root.lastStatus = wasEnroll ? "Face model added successfully." : (outTxt.split("\n").pop() || "Done.");
+                if (wasMulti && root._multiDoneId >= 0) {
+                    root.pendingLabelModelId = root._multiDoneId;
+                    root.pendingLabelCurrent = "";
+                    root.lastStatus = "Scan complete! Name your new face model below.";
+                } else if (wasEnroll) {
+                    root.lastStatus = "Scan complete! Name your new face model below.";
+                } else if (wasRename) {
+                    root.pendingLabelModelId = -1;
+                    root.pendingLabelCurrent = "";
+                    root.lastStatus = outTxt || "Label updated.";
+                } else {
+                    root.lastStatus = outTxt || "Done.";
+                }
+                if (wasEnroll) root.notifyIsland("verified");
             } else if (exitCode === 126 || exitCode === 127) {
+                root._promptLabelAfterRefresh = false;
                 root.lastStatus = "";
                 root.lastError = "Authentication canceled or helper denied.";
+                if (wasEnroll) root.notifyIsland("clear");
             } else {
+                root._promptLabelAfterRefresh = false;
                 root.lastStatus = "";
-                root.lastError = (errTxt || outTxt || `Command failed (exit ${exitCode}).`).split("\n").slice(-2).join(" ");
+                root.lastError = (root._lastMultiErr || errTxt || outTxt || `Command failed (exit ${exitCode}).`).split("\n").slice(-2).join(" ");
+                if (wasEnroll) root.notifyIsland("failed");
             }
             root.refresh();
         }

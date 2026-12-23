@@ -81,7 +81,7 @@ Scope {
                 item: root.showSettings ? settingsDialog : null
             }
 
-            property bool grabActive: root.showSettings
+            property bool grabActive: root.showSettings && !PolkitService.active && !FaceIdService.busy
 
             Timer {
                 id: delayedGrabTimer
@@ -110,7 +110,7 @@ Scope {
             Connections {
                 target: GlobalFocusGrab
                 function onDismissed() {
-                    if (root.showSettings) {
+                    if (root.showSettings && !PolkitService.active && !FaceIdService.busy) {
                         root.closeWindow();
                     }
                 }

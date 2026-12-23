@@ -92,6 +92,9 @@ function setup_face_id(){
     printf "${STY_CYAN}[$0]: Installing Face ID manager helper and polkit policy...${STY_RST}\n"
     v sudo install -o root -g root -m 755 "${polkit_dir}/howdy-manager" /usr/local/bin/howdy-manager
   fi
+  if [[ -f "${polkit_dir}/howdy-enroll-multi.py" ]]; then
+    v sudo install -o root -g root -m 755 "${polkit_dir}/howdy-enroll-multi.py" /usr/local/bin/howdy-enroll-multi.py
+  fi
   if [[ -f "${polkit_dir}/org.mainstreamos.howdy-manager.policy" ]]; then
     v sudo install -o root -g root -m 644 "${polkit_dir}/org.mainstreamos.howdy-manager.policy" /usr/share/polkit-1/actions/org.mainstreamos.howdy-manager.policy
   fi

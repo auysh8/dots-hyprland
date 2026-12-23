@@ -108,8 +108,49 @@ case "$cmd" in
         label="${1:-}"
         # Strip control chars and commas, clamp to 24 chars
         label="$(printf '%s' "$label" | tr -d ',\r\n\t' | cut -c1-24)"
-        label="${label:-Model}"
+        label="${label:-Face}"
         exec howdy -U "$target_user" -y add "$label"
+        ;;
+    enroll-multi)
+        check_howdy
+        target_user="$(resolve_target_user)"
+        [ -f /usr/local/bin/howdy-enroll-multi.py ] || die "howdy-enroll-multi.py is not installed"
+        exec /usr/bin/python3 -u /usr/local/bin/howdy-enroll-multi.py "$target_user"
+        ;;
+    rename)
+        check_howdy
+        target_user="$(resolve_target_user)"
+        id="${1:-}"
+        new_label="${2:-}"
+        [[ "$id" =~ ^[0-9]+$ ]] || die "invalid model id"
+        new_label="$(printf '%s' "$new_label" | tr -d ',\r\n\t' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | cut -c1-24)"
+        [ -n "$new_label" ] || die "label cannot be empty"
+        exec /usr/bin/python3 - "$target_user" "$id" "$new_label" <<'PY'
+import json, os, sys, tempfile
+user, target_id, new_label = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+models_dir = "/etc/howdy/models"
+enc_file = os.path.join(models_dir, f"{user}.dat")
+if not os.path.isfile(enc_file):
+    print(f"howdy-manager: no models file for {user}", file=sys.stderr)
+    sys.exit(1)
+with open(enc_file, "r", encoding="utf-8") as f:
+    models = json.load(f)
+found = False
+for m in models:
+    if int(m.get("id", -1)) == target_id:
+        m["label"] = new_label
+        found = True
+        break
+if not found:
+    print(f"howdy-manager: model ID {target_id} not found", file=sys.stderr)
+    sys.exit(1)
+with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=models_dir, prefix=".model-", suffix=".tmp", delete=False) as tmp:
+    tmp_path = tmp.name
+    json.dump(models, tmp)
+os.chmod(tmp_path, 0o644)
+os.replace(tmp_path, enc_file)
+print(f"Renamed model {target_id} to {new_label}")
+PY
         ;;
     remove)
         check_howdy
@@ -173,6 +214,6 @@ case "$cmd" in
         esac
         ;;
     *)
-        die "usage: howdy-manager <add [label]|remove <id>|clear|set-enabled <0|1>|set-config <key> <val>|set-sudo-pam <enable|disable>>"
+        die "usage: howdy-manager <add [label]|enroll-multi|rename <id> <label>|remove <id>|clear|set-enabled <0|1>|set-config <key> <val>|set-sudo-pam <enable|disable>>"
         ;;
 esac
