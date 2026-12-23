@@ -21,10 +21,8 @@ AbstractQuickPanel {
     property real spacing: 6
     property real padding: 6
     readonly property real baseCellWidth: {
-        // This is the wrong calculation, but it looks correct in reality???
-        // (theoretically spacing should be multiplied by 1 column less)
-        const availableWidth = root.width - (root.padding * 2) - (root.spacing * (root.columns))
-        return availableWidth / root.columns
+        const availableWidth = root.width - (root.padding * 2) - (root.spacing * (root.columns - 1))
+        return Math.max(0, Math.floor(availableWidth / root.columns))
     }
     readonly property real baseCellHeight: 56
 
@@ -42,10 +40,30 @@ AbstractQuickPanel {
         androidConfig.recorderToggleMigrationDone = true;
     }
 
-    Component.onCompleted: migrateRecorderToggle()
+    Component.onCompleted: {
+        migrateRecorderToggle()
+        if (editMode) syncWorkingFromConfig()
+    }
     Connections {
         target: Config
-        function onReadyChanged() { root.migrateRecorderToggle() }
+        function onReadyChanged() {
+            root.migrateRecorderToggle()
+            if (root.editMode && root.dragType === "") root.syncWorkingFromConfig()
+        }
+    }
+    onEditModeChanged: {
+        if (editMode) {
+            syncWorkingFromConfig()
+        } else {
+            dragType = ""
+            preDragToggles = []
+            dragStartHeight = 0
+        }
+    }
+    onTogglesChanged: {
+        if (editMode && dragType === "") {
+            syncWorkingFromConfig()
+        }
     }
     readonly property list<var> toggleRows: toggleRowsForList(toggles)
     readonly property list<var> unusedToggles: {
@@ -53,96 +71,187 @@ AbstractQuickPanel {
         return types.map(type => { return { type: type, size: 1 } })
     }
     readonly property list<var> unusedToggleRows: toggleRowsForList(unusedToggles)
-    readonly property var draggedToggleData: {
-        if (!dragType) return null;
-        for (let i = 0; i < toggles.length; i++) {
-            if (toggles[i]?.type === dragType) return toggles[i];
-        }
-        return null;
-    }
 
-    property int dragIndex: -1  // flat config index of item being dragged (-1 = none)
     property string dragType: ""
     property real dragCursorX: 0
     property real dragCursorY: 0
     property real dragPressOffsetX: 0
     property real dragPressOffsetY: 0
-    property bool dragHideLiveItem: false
-    property bool dragPreviewReady: false
-    property url dragPreviewUrl: ""
-    property real dragPreviewWidth: 0
-    property real dragPreviewHeight: 0
-    property real dragPreviewSourceWidth: 0
-    property real dragPreviewSourceHeight: 0
-    property real dragPreviewScale: 1.06
-    property int dragSessionId: 0
-    readonly property real dragPreviewScaledWidth: dragPreviewWidth * dragPreviewScale
-    readonly property real dragPreviewScaledHeight: dragPreviewHeight * dragPreviewScale
-    readonly property real dragPreviewMinX: root.padding + (dragPreviewScaledWidth - dragPreviewWidth) / 2
-    readonly property real dragPreviewMinY: root.padding + (dragPreviewScaledHeight - dragPreviewHeight) / 2
-    readonly property real dragPreviewMaxX: root.padding + Math.max(0, (usedRowsEditLoader.item?.width ?? 0) - dragPreviewWidth - (dragPreviewScaledWidth - dragPreviewWidth) / 2)
-    readonly property real dragPreviewMaxY: root.padding + Math.max(0, (usedRowsEditLoader.item?.height ?? 0) - dragPreviewHeight - (dragPreviewScaledHeight - dragPreviewHeight) / 2)
-    readonly property real dragPreviewClampedX: Math.max(dragPreviewMinX, Math.min(dragPreviewMaxX, root.padding + root.dragCursorX - root.dragPressOffsetX))
-    readonly property real dragPreviewClampedY: Math.max(dragPreviewMinY, Math.min(dragPreviewMaxY, root.padding + root.dragCursorY - root.dragPressOffsetY))
+    property real dragStartHeight: 0
+    property int lastSwapFromIdx: -1
+    property real lastSwapX: -1
+    property real lastSwapY: -1
+    property var workingToggles: []
+    property var preDragToggles: []
+    property var stableEditItems: []
+    property string _stableTypesKey: ""
+    readonly property var editLayout: computeLayout(root.workingToggles)
 
-    // Map (x, y) in usedRows coordinates → flat config index.
-    // Uses the same stride math as the RowLayout so no item references are needed.
-    function toggleIndexAt(x, y) {
-        const rowH = root.baseCellHeight + root.spacing
-        const rowIdx = Math.max(0, Math.min(root.toggleRows.length - 1, Math.floor(y / rowH)))
-        if (root.toggleRows.length === 0) return -1
-        let flatStart = 0
-        for (let r = 0; r < rowIdx; r++) flatStart += root.toggleRows[r].length
-        const row = root.toggleRows[rowIdx]
-        if (!row || row.length === 0) return -1
-        // Each column slot is (baseCellWidth + spacing) wide; a size-2 button takes 2 slots.
-        const stride = root.baseCellWidth + root.spacing
-        let accumulated = 0
-        for (let c = 0; c < row.length; c++) {
-            accumulated += row[c].size * stride
-            // Drop target switches at the midpoint of the gap between buttons
-            if (x < accumulated - root.spacing / 2 || c === row.length - 1) return flatStart + c
+    function cloneToggleList(list) {
+        const arr = [];
+        const len = list ? list.length : 0;
+        for (let i = 0; i < len; i++) {
+            if (!list[i] || !list[i].type) continue;
+            arr.push({ type: list[i].type, size: list[i].size ?? 1 });
         }
-        return flatStart + row.length - 1
+        return arr;
     }
 
-    function swapToggles(fromIdx, toIdx) {
-        const list = Config.options.sidebar.quickToggles.android.toggles
-        const temp = list[fromIdx]
-        list[fromIdx] = list[toIdx]
-        list[toIdx] = temp
+    function toggleListsEqual(a, b) {
+        if (!a || !b || a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) {
+            if (!a[i] || !b[i]) return false;
+            if (a[i].type !== b[i].type || (a[i].size ?? 1) !== (b[i].size ?? 1)) return false;
+        }
+        return true;
     }
 
-    function removeToggleAt(index) {
-        Config.options.sidebar.quickToggles.android.toggles.splice(index, 1)
+    function updateStableEditItems(list) {
+        const types = [];
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].type) types.push(list[i].type);
+        }
+        types.sort();
+        const key = types.join(",");
+        if (key === root._stableTypesKey) return;
+        root._stableTypesKey = key;
+        const items = [];
+        for (let i = 0; i < types.length; i++) {
+            const t = types[i];
+            const found = list.find(e => e && e.type === t);
+            items.push({ type: t, size: found?.size ?? 1 });
+        }
+        root.stableEditItems = items;
     }
 
-    function resizeToggleAt(index) {
-        const list = Config.options.sidebar.quickToggles.android.toggles
-        if (index < 0 || index >= list.length) return
-        list[index] = { type: list[index].type, size: 3 - list[index].size }
+    function syncWorkingFromConfig() {
+        const cloned = cloneToggleList(root.toggles);
+        if (!toggleListsEqual(root.workingToggles, cloned)) {
+            root.workingToggles = cloned;
+        }
+        updateStableEditItems(cloned);
     }
 
-    function beginDragPreview(item) {
-        dragSessionId += 1
-        const sessionId = dragSessionId
-        dragPreviewReady = false
-        dragHideLiveItem = false
-        dragPreviewUrl = ""
-        dragPreviewWidth = item?.width ?? 0
-        dragPreviewHeight = item?.height ?? 0
-        dragPreviewSourceWidth = Math.max(1, Math.round(dragPreviewWidth * 2))
-        dragPreviewSourceHeight = Math.max(1, Math.round(dragPreviewHeight * 2))
-        if (!item || typeof item.grabToImage !== "function") return
-        item.grabToImage(function(result) {
-            if (root.dragSessionId !== sessionId || root.dragType === "")
-                return;
-            if (!result || !result.url)
-                return;
-            root.dragPreviewUrl = result.url;
-            root.dragPreviewReady = true;
-            root.dragHideLiveItem = true;
-        }, Qt.size(dragPreviewSourceWidth, dragPreviewSourceHeight));
+    function findWorkingIndex(type) {
+        if (!type) return -1;
+        for (let i = 0; i < root.workingToggles.length; i++) {
+            if (root.workingToggles[i]?.type === type) return i;
+        }
+        return -1;
+    }
+
+    function computeLayout(togglesList) {
+        const items = [];
+        const byType = ({});
+        const strideX = root.baseCellWidth + root.spacing;
+        const strideY = root.baseCellHeight + root.spacing;
+        let row = 0;
+        let col = 0;
+        const len = togglesList ? togglesList.length : 0;
+        for (let i = 0; i < len; i++) {
+            const t = togglesList[i];
+            if (!t || !t.type) continue;
+            const size = Math.max(1, Math.min(root.columns, t.size ?? 1));
+            if (col > 0 && col + size > root.columns) {
+                row += 1;
+                col = 0;
+            }
+            const x = col * strideX;
+            const y = row * strideY;
+            const w = root.baseCellWidth * size + root.spacing * (size - 1);
+            const h = root.baseCellHeight;
+            const rect = { index: i, type: t.type, size: size, row: row, col: col, x: x, y: y, w: w, h: h };
+            items.push(rect);
+            byType[t.type] = rect;
+            col += size;
+        }
+        const rowCount = items.length > 0 ? (row + 1) : 0;
+        const height = rowCount > 0 ? (rowCount * root.baseCellHeight + (rowCount - 1) * root.spacing) : 0;
+        return { items: items, byType: byType, rowCount: rowCount, height: height };
+    }
+
+    function moveArrayItem(list, fromIdx, toIdx) {
+        const arr = cloneToggleList(list);
+        if (fromIdx < 0 || fromIdx >= arr.length || toIdx < 0 || toIdx >= arr.length || fromIdx === toIdx)
+            return arr;
+        const moved = arr.splice(fromIdx, 1)[0];
+        arr.splice(toIdx, 0, moved);
+        return arr;
+    }
+
+    // Strict hit-test against actual rendered tile rects (used on press so empty space doesn't click a tile).
+    function toggleTypeAt(x, y) {
+        const items = root.editLayout.items;
+        for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            if (x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h) {
+                return it.type;
+            }
+        }
+        return "";
+    }
+
+    // Forgiving drop-target resolver for dragging anywhere in the grid (including row ends & below last row).
+    function dropTargetIndexAt(x, y, fromIdx) {
+        const layout = root.editLayout;
+        if (layout.items.length === 0 || fromIdx < 0) return -1;
+        if (y >= layout.height + root.spacing * 0.5) return layout.items.length - 1;
+        if (y < -root.spacing * 0.5) return 0;
+
+        const strideY = root.baseCellHeight + root.spacing;
+        const rowIdx = Math.max(0, Math.min(layout.rowCount - 1, Math.floor(Math.max(0, y) / strideY)));
+        const rowItems = [];
+        for (let i = 0; i < layout.items.length; i++) {
+            if (layout.items[i].row === rowIdx) rowItems.push(layout.items[i]);
+        }
+        if (rowItems.length === 0) return -1;
+
+        const lastInRow = rowItems[rowItems.length - 1];
+        if (x > lastInRow.x + lastInRow.w) {
+            return fromIdx <= lastInRow.index ? lastInRow.index : Math.min(layout.items.length - 1, lastInRow.index + 1);
+        }
+
+        const firstInRow = rowItems[0];
+        if (x < firstInRow.x) {
+            return fromIdx >= firstInRow.index ? firstInRow.index : Math.max(0, firstInRow.index - 1);
+        }
+
+        for (let i = 0; i < rowItems.length; i++) {
+            const it = rowItems[i];
+            const rightBound = (i < rowItems.length - 1) ? (rowItems[i + 1].x) : (it.x + it.w);
+            if (x <= rightBound) {
+                if (it.index === fromIdx) return fromIdx;
+                const mid = it.x + it.w / 2;
+                if (it.row === (layout.items[fromIdx]?.row ?? -1)) {
+                    if (fromIdx < it.index) return x >= mid ? it.index : -1;
+                    return x <= mid ? it.index : -1;
+                }
+                // Moving across rows: insert before or after hovered tile based on horizontal midpoint.
+                if (x < mid) {
+                    return fromIdx > it.index ? it.index : Math.max(0, it.index - 1);
+                }
+                return fromIdx < it.index ? it.index : Math.min(layout.items.length - 1, it.index + 1);
+            }
+        }
+        return -1;
+    }
+
+    function removeToggleByType(type) {
+        if (!type) return;
+        const arr = cloneToggleList(root.workingToggles).filter(t => t.type !== type);
+        root.workingToggles = arr;
+        updateStableEditItems(arr);
+        Config.options.sidebar.quickToggles.android.toggles = cloneToggleList(arr);
+    }
+
+    function resizeToggleByType(type) {
+        if (!type) return;
+        const arr = cloneToggleList(root.workingToggles);
+        const idx = arr.findIndex(t => t.type === type);
+        if (idx < 0) return;
+        arr[idx].size = 3 - (arr[idx].size ?? 1);
+        root.workingToggles = arr;
+        Config.options.sidebar.quickToggles.android.toggles = cloneToggleList(arr);
     }
 
     function toggleRowsForList(togglesList) {
@@ -227,34 +336,48 @@ AbstractQuickPanel {
             id: usedRowsEditLoader
             active: root.editMode
             visible: active
-            sourceComponent: FlowButtonGroup {
+            sourceComponent: Item {
                 id: usedRows
                 width: contentItem.width
-                spacing: root.spacing
-                function itemAt(index) {
-                    return usedTogglesRepeater.itemAt(index);
-                }
-                move: Transition {
-                    NumberAnimation {
-                        properties: "x,y"
-                        duration: Appearance.animation.elementMoveFast.duration
-                        easing.type: Appearance.animation.elementMoveFast.type
-                        easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
-                    }
-                }
+                height: root.editLayout.height
+                implicitWidth: contentItem.width
+                implicitHeight: root.editLayout.height
+                property int clickIndex: -1
+                property int childrenCount: usedTogglesRepeater.count
 
                 Repeater {
                     id: usedTogglesRepeater
                     model: ScriptModel {
-                        values: root.toggles
+                        values: root.stableEditItems
                         objectProp: "type"
+                    }
+                    onItemAdded: (index, item) => {
+                        if (!item || !item.buttonData) return;
+                        const type = item.buttonData.type;
+                        item.cellSize = Qt.binding(() => root.editLayout.byType[type]?.size ?? 1);
+                        item.expandedSize = Qt.binding(() => (root.editLayout.byType[type]?.size ?? 1) > 1);
+                        item.buttonIndex = Qt.binding(() => root.editLayout.byType[type]?.index ?? -1);
+                        item.x = Qt.binding(() => {
+                            if (item.isBeingDragged) {
+                                const maxX = Math.max(0, usedRows.width - item.width);
+                                return Math.max(0, Math.min(maxX, root.dragCursorX - root.dragPressOffsetX));
+                            }
+                            return root.editLayout.byType[type]?.x ?? 0;
+                        });
+                        item.y = Qt.binding(() => {
+                            if (item.isBeingDragged) {
+                                const maxY = Math.max(0, usedRows.height - item.height);
+                                return Math.max(0, Math.min(maxY, root.dragCursorY - root.dragPressOffsetY));
+                            }
+                            return root.editLayout.byType[type]?.y ?? 0;
+                        });
                     }
                     delegate: AndroidToggleDelegateChooser {
                         startingIndex: 0
                         editMode: root.editMode
-                        dragIndex: root.dragIndex
+                        dragIndex: -1
                         dragType: root.dragType
-                        hideWhileDragging: root.dragHideLiveItem
+                        hideWhileDragging: false
                         dragCursorX: root.dragCursorX
                         dragCursorY: root.dragCursorY
                         dragPressOffsetX: root.dragPressOffsetX
@@ -335,35 +458,31 @@ AbstractQuickPanel {
         x: root.padding
         y: root.padding
         width:  usedRowsEditLoader.item?.width ?? 0
-        height: usedRowsEditLoader.item?.height ?? 0
+        height: Math.max(usedRowsEditLoader.item?.height ?? 0, root.dragType !== "" ? root.dragStartHeight : 0)
         visible: root.editMode
         enabled: root.editMode
         hoverEnabled: true
-        cursorShape: root.dragIndex >= 0 ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        cursorShape: root.dragType !== "" ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
-        property int  sourceIndex:   -1
-        property bool dragActive:    false
-        property real pressX:        0
-        property real pressY:        0
-        property int  pressedButton: Qt.NoButton
+        property string sourceType:    ""
+        property bool   dragActive:    false
+        property real   pressX:        0
+        property real   pressY:        0
+        property int    pressedButton: Qt.NoButton
         readonly property real dragThreshold: 6
 
         function resetDragState() {
-            root.dragSessionId += 1
-            root.dragIndex = -1
             root.dragType = ""
             root.dragCursorX = 0
             root.dragCursorY = 0
             root.dragPressOffsetX = 0
             root.dragPressOffsetY = 0
-            root.dragHideLiveItem = false
-            root.dragPreviewReady = false
-            root.dragPreviewUrl = ""
-            root.dragPreviewWidth = 0
-            root.dragPreviewHeight = 0
-            root.dragPreviewSourceWidth = 0
-            root.dragPreviewSourceHeight = 0
-            sourceIndex = -1
+            root.dragStartHeight = 0
+            root.lastSwapFromIdx = -1
+            root.lastSwapX = -1
+            root.lastSwapY = -1
+            root.preDragToggles = []
+            sourceType = ""
             dragActive = false
             pressedButton = Qt.NoButton
         }
@@ -377,73 +496,74 @@ AbstractQuickPanel {
             root.dragPressOffsetY = 0
             dragActive    = false
             pressedButton = mouse.button
-            sourceIndex   = root.toggleIndexAt(mouse.x, mouse.y)
-            const draggedItem = sourceIndex >= 0 ? usedRowsEditLoader.item?.itemAt(sourceIndex) : null
-            if (draggedItem) {
-                root.dragPressOffsetX = mouse.x - draggedItem.x
-                root.dragPressOffsetY = mouse.y - draggedItem.y
+            const hitType = root.toggleTypeAt(mouse.x, mouse.y)
+            sourceType    = hitType
+            const rect = hitType !== "" ? root.editLayout.byType[hitType] : null
+            if (rect) {
+                root.dragPressOffsetX = mouse.x - rect.x
+                root.dragPressOffsetY = mouse.y - rect.y
             }
-            if (mouse.button === Qt.RightButton && sourceIndex >= 0) {
-                root.resizeToggleAt(sourceIndex)
-                sourceIndex = -1
+            if (mouse.button === Qt.RightButton && hitType !== "") {
+                root.resizeToggleByType(hitType)
+                sourceType = ""
             }
         }
 
         onPositionChanged: (mouse) => {
-            if (!dragActive && pressedButton === Qt.LeftButton) {
+            if (!dragActive && pressedButton === Qt.LeftButton && sourceType !== "") {
                 const dx = mouse.x - pressX
                 const dy = mouse.y - pressY
-                if (Math.sqrt(dx * dx + dy * dy) > dragThreshold) {
-                    const draggedItem = sourceIndex >= 0 ? usedRowsEditLoader.item?.itemAt(sourceIndex) : null
-                    dragActive     = true
-                    root.dragIndex = sourceIndex
-                    root.dragType = sourceIndex >= 0 ? (root.toggles[sourceIndex]?.type ?? "") : ""
-                    root.beginDragPreview(draggedItem)
+                if (Math.hypot(dx, dy) > dragThreshold) {
+                    dragActive = true
+                    root.preDragToggles = root.cloneToggleList(root.workingToggles)
+                    root.dragStartHeight = usedRowsEditLoader.item?.height ?? 0
+                    root.dragType = sourceType
                 }
             }
-            if (dragActive && root.dragIndex >= 0) {
+            if (dragActive && root.dragType !== "") {
                 root.dragCursorX = mouse.x
                 root.dragCursorY = mouse.y
-                const targetIdx = root.toggleIndexAt(mouse.x, mouse.y)
-                if (targetIdx >= 0 && targetIdx !== root.dragIndex) {
-                    root.swapToggles(root.dragIndex, targetIdx)
-                    root.dragIndex = targetIdx   // follow the dragged item
+                const fromIdx = root.findWorkingIndex(root.dragType)
+                const targetIdx = root.dropTargetIndexAt(mouse.x, mouse.y, fromIdx)
+                if (fromIdx >= 0 && targetIdx >= 0 && targetIdx !== fromIdx) {
+                    const isImmediateReverse = (targetIdx === root.lastSwapFromIdx)
+                    const distFromLastSwap = Math.hypot(mouse.x - root.lastSwapX, mouse.y - root.lastSwapY)
+                    if (!isImmediateReverse || distFromLastSwap >= 14) {
+                        root.lastSwapFromIdx = fromIdx
+                        root.lastSwapX = mouse.x
+                        root.lastSwapY = mouse.y
+                        root.workingToggles = root.moveArrayItem(root.workingToggles, fromIdx, targetIdx)
+                    }
                 }
             }
         }
 
         onPressAndHold: {
-            if (sourceIndex >= 0 && !dragActive) {
-                root.resizeToggleAt(sourceIndex)
-                sourceIndex = -1   // suppress the upcoming release click
+            if (sourceType !== "" && !dragActive) {
+                root.resizeToggleByType(sourceType)
+                sourceType = ""   // suppress the upcoming release click
             }
         }
 
         onReleased: (mouse) => {
-            if (!dragActive && mouse.button === Qt.LeftButton && sourceIndex >= 0)
-                root.removeToggleAt(sourceIndex)
+            if (dragActive && root.dragType !== "") {
+                if (!root.toggleListsEqual(root.workingToggles, root.preDragToggles)) {
+                    Config.options.sidebar.quickToggles.android.toggles = root.cloneToggleList(root.workingToggles)
+                }
+            } else if (!dragActive && mouse.button === Qt.LeftButton && sourceType !== "") {
+                root.removeToggleByType(sourceType)
+            }
             resetDragState()
         }
 
-        onCanceled: resetDragState()
+        onCanceled: {
+            if (dragActive) {
+                root.workingToggles = root.cloneToggleList(root.preDragToggles)
+            }
+            resetDragState()
+        }
 
         // Consume wheel events — scroll-to-reorder is replaced by drag
         onWheel: (wheel) => wheel.accepted = true
-    }
-
-    Image {
-        z: 101
-        visible: root.editMode && root.dragPreviewReady && root.dragPreviewUrl !== ""
-        source: root.dragPreviewUrl
-        smooth: true
-        asynchronous: false
-        cache: false
-        width: root.dragPreviewWidth
-        height: root.dragPreviewHeight
-        sourceSize.width: root.dragPreviewSourceWidth
-        sourceSize.height: root.dragPreviewSourceHeight
-        x: root.dragPreviewClampedX
-        y: root.dragPreviewClampedY
-        scale: root.dragPreviewScale
     }
 }

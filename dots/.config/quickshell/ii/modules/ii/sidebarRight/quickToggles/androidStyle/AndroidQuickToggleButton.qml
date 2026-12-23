@@ -44,10 +44,9 @@ GroupButton {
     property real dragCursorY: 0
     property real dragPressOffsetX: 0
     property real dragPressOffsetY: 0
-    readonly property bool isBeingDragged: editMode && dragType !== "" && dragType === buttonData.type
-    readonly property real dragTranslateX: isBeingDragged ? (dragCursorX + dragAreaOffsetX - dragPressOffsetX - x) : 0
-    readonly property real dragTranslateY: isBeingDragged ? (dragCursorY + dragAreaOffsetY - dragPressOffsetY - y) : 0
+    readonly property bool isBeingDragged: dragType !== "" && dragType === buttonData.type
     property real appearOpacity: disableAppearAnimation ? 1 : 0
+    property bool _layoutReady: false
 
     // Sizing shenanigans
     bounce: !editMode
@@ -65,6 +64,7 @@ GroupButton {
     Component.onCompleted: {
         if (!disableAppearAnimation)
             appearOpacity = 1
+        Qt.callLater(() => { _layoutReady = true })
     }
     Behavior on opacity {
         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
@@ -78,9 +78,13 @@ GroupButton {
     layer.enabled: isBeingDragged
     layer.smooth: true
 
-    transform: Translate {
-        x: root.dragTranslateX
-        y: root.dragTranslateY
+    Behavior on x {
+        enabled: root.editMode && root._layoutReady && !root.isBeingDragged
+        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+    }
+    Behavior on y {
+        enabled: root.editMode && root._layoutReady && !root.isBeingDragged
+        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
     }
 
     enabled: available || editMode
@@ -242,35 +246,45 @@ GroupButton {
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons
 
-        function toggleEnabled() {
-            const index = root.buttonIndex;
-            const toggleList = Config.options.sidebar.quickToggles.android.toggles;
-            const buttonType = root.buttonData.type;
-            if (!toggleList.find(toggle => toggle.type === buttonType)) {
-                toggleList.push({ type: buttonType, size: 1 });
-            } else {
-                toggleList.splice(index, 1);
+        function cloneToggles() {
+            const src = Config.options.sidebar.quickToggles.android.toggles;
+            const out = [];
+            for (let i = 0; i < src.length; i++) {
+                if (src[i]) out.push({ type: src[i].type, size: src[i].size });
             }
+            return out;
+        }
+
+        function toggleEnabled() {
+            const arr = cloneToggles();
+            const buttonType = root.buttonData.type;
+            const existingIdx = arr.findIndex(toggle => toggle.type === buttonType);
+            if (existingIdx === -1) {
+                arr.push({ type: buttonType, size: 1 });
+            } else {
+                arr.splice(existingIdx, 1);
+            }
+            Config.options.sidebar.quickToggles.android.toggles = arr;
         }
 
         function toggleSize() {
-            const index = root.buttonIndex;
-            const toggleList = Config.options.sidebar.quickToggles.android.toggles;
+            const arr = cloneToggles();
             const buttonType = root.buttonData.type;
-            if (!toggleList.find(toggle => toggle.type === buttonType)) return;
-            toggleList[index].size = 3 - toggleList[index].size; // Alternate between 1 and 2
+            const existingIdx = arr.findIndex(toggle => toggle.type === buttonType);
+            if (existingIdx === -1) return;
+            arr[existingIdx].size = 3 - (arr[existingIdx].size ?? 1); // Alternate between 1 and 2
+            Config.options.sidebar.quickToggles.android.toggles = arr;
         }
 
         function movePositionBy(offset) {
-            const index = root.buttonIndex;
-            const toggleList = Config.options.sidebar.quickToggles.android.toggles;
+            const arr = cloneToggles();
             const buttonType = root.buttonData.type;
-            const targetIndex = index + offset;
-            if (!toggleList.find(toggle => toggle.type === buttonType)) return;
-            if (targetIndex < 0 || targetIndex >= toggleList.length) return;
-            const temp = toggleList[index];
-            toggleList[index] = toggleList[targetIndex];
-            toggleList[targetIndex] = temp;
+            const existingIdx = arr.findIndex(toggle => toggle.type === buttonType);
+            const targetIndex = existingIdx + offset;
+            if (existingIdx === -1 || targetIndex < 0 || targetIndex >= arr.length) return;
+            const moved = arr.splice(existingIdx, 1)[0];
+            arr.splice(targetIndex, 0, moved);
+            Config.options.sidebar.quickToggles.android.toggles = arr;
         }
 
         onReleased: (event) => {
