@@ -108,9 +108,10 @@ Scope {
                 property bool hasFullscreen: false
                 property bool suppressAutomaticModes: islandRoot.effectiveFullscreen || GlobalStates.screenLocked
                 property bool effectiveHasPopup: hasPopup && !suppressAutomaticModes
-                // Modes: 0=Idle/Media, 1=Volume, 2=Brightness, 3=CustomPopup, 4=Battery
+                // Modes: 0=Idle/Media, 1=Volume, 2=Brightness, 3=CustomPopup, 4=Battery, 5=FaceID
                 property int modeOverride: 0
                 property int mode: suppressAutomaticModes ? 0 : (modeOverride > 0 ? modeOverride : (effectiveHasPopup ? 3 : 0))
+                property string faceIdState: "" // "", "scanning", "verified", "failed"
                 property string expandedPageKey: islandContainer.hasMedia ? "media" : "idle"
                 property real lastVolume: Audio.value
                 property real lastBrightness: Brightness.monitors.length > 0 ? Brightness.monitors[0].brightness : 0
@@ -318,6 +319,31 @@ Scope {
                         islandContainer.hudShape = shapeName;
                     }
 
+                    function faceId(state: string): void {
+                        var s = (state || "").toLowerCase().trim();
+                        if (s === "clear" || s === "") {
+                            faceIdTimer.stop();
+                            islandContainer.faceIdState = "";
+                            if (islandContainer.modeOverride === 5)
+                                islandContainer.modeOverride = 0;
+                            return;
+                        }
+                        if (s !== "scanning" && s !== "verified" && s !== "failed")
+                            return;
+                        modeTimer.stop();
+                        islandContainer.faceIdState = s;
+                        islandContainer.modeOverride = 5;
+                        if (s === "scanning") {
+                            faceIdTimer.interval = 10000;
+                        } else if (s === "verified") {
+                            faceIdTimer.interval = 1200;
+                        } else {
+                            faceIdTimer.interval = 1800;
+                            shakeDelayTimer.restart();
+                        }
+                        faceIdTimer.restart();
+                    }
+
                     function toggleBreak(): void {
                         Persistent.states.timer.pomodoro.isBreak = !Persistent.states.timer.pomodoro.isBreak;
                         Persistent.states.timer.pomodoro.start = TimerService.getCurrentTimeInSeconds();
@@ -497,11 +523,25 @@ Scope {
 
                     interval: islandContainer.batterySource === "custom" ? 5000 : 2000
                     onTriggered: {
+                        if (islandContainer.modeOverride === 5)
+                            return;
                         islandContainer.modeOverride = 0;
                         // Reset source after timeout
                         if (islandContainer.batterySource === "custom")
                             islandContainer.batterySource = "system";
 
+                    }
+                }
+
+                Timer {
+                    id: faceIdTimer
+
+                    interval: 10000
+                    repeat: false
+                    onTriggered: {
+                        islandContainer.faceIdState = "";
+                        if (islandContainer.modeOverride === 5)
+                            islandContainer.modeOverride = 0;
                     }
                 }
 
@@ -604,6 +644,8 @@ Scope {
                             return 315; // Popup (Compact M3 Expressive)
                         if (islandPill.renderMode === 4)
                             return 315; // Battery
+                        if (islandPill.renderMode === 5)
+                            return 132; // Face ID compact iPhone-style squircle
                         return 370;
                     }
                     property real expandedHeight: {
@@ -613,6 +655,8 @@ Scope {
                             return 48; // Popup (Compact M3 Expressive)
                         if (islandPill.renderMode === 4)
                             return 56; // Battery
+                        if (islandPill.renderMode === 5)
+                            return 126; // Face ID compact iPhone-style squircle
                         return 165;
                     }
 
@@ -1187,12 +1231,12 @@ Scope {
                             (islandContainer.popupCategory === "bluetooth" && islandContainer.popupAction === "connected")
                         )
 
-                        property color bgColor: isBadPopup
+                        property color bgColor: (isBadPopup || (islandPill.renderMode === 5 && islandContainer.faceIdState === "failed"))
                             ? ColorUtils.mix(Appearance.colors.colLayer0, Appearance.colors.colError, 0.85)
-                            : (isGoodPopup
-                                ? ColorUtils.mix(Appearance.colors.colLayer0, (Appearance.m3colors.m3success || Appearance.colors.colPrimary), 0.85)
+                            : ((isGoodPopup || (islandPill.renderMode === 5 && islandContainer.faceIdState === "verified"))
+                                ? ColorUtils.mix(Appearance.colors.colLayer0, (Appearance.m3colors.m3success || Appearance.colors.colPrimary), 0.86)
                                 : Appearance.colors.colLayer0)
-                        property real cornerRadius: Math.min(height / 2, islandContainer.expanded ? 24 : 18)
+                        property real cornerRadius: islandPill.renderMode === 5 ? 30 : Math.min(height / 2, islandContainer.expanded ? 24 : 18)
 
                         Behavior on cornerRadius {
                             animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
@@ -2437,6 +2481,89 @@ Scope {
                                         }
                                         modeTimer.restart();
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    // Face ID Content (Compact iPhone-style drop-down)
+                    Loader {
+                        active: islandPill.renderActive && islandPill.renderMode === 5
+                        anchors.fill: parent
+                        anchors.margins: 12
+
+                        sourceComponent: ColumnLayout {
+                            id: faceIdCol
+                            spacing: 8
+
+                            readonly property string state: islandContainer.faceIdState
+                            readonly property bool isVerified: state === "verified"
+                            readonly property bool isFailed: state === "failed"
+                            readonly property bool isScanning: state === "scanning"
+                            readonly property color accentColor: isFailed
+                                ? Appearance.colors.colError
+                                : (isVerified ? (Appearance.m3colors.m3success || Appearance.colors.colPrimary) : Appearance.colors.colPrimary)
+                            readonly property color badgeBg: isFailed
+                                ? Appearance.colors.colErrorContainer
+                                : (isVerified ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSurfaceContainerHigh)
+
+                            Item {
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: 64
+                                Layout.preferredHeight: 64
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 20
+                                    color: faceIdCol.badgeBg
+                                    Behavior on color {
+                                        ColorAnimation { duration: 180 }
+                                    }
+                                }
+
+                                MaterialSymbol {
+                                    id: faceIdIcon
+                                    anchors.centerIn: parent
+                                    iconSize: faceIdCol.isVerified ? 40 : 38
+                                    fill: faceIdCol.isVerified ? 1 : 0
+                                    text: faceIdCol.isVerified ? "check_circle" : "face"
+                                    color: faceIdCol.accentColor
+
+                                    property real pulseFactor: 1.0
+                                    opacity: pulseFactor
+                                    scale: faceIdCol.isVerified ? 1.08 : (faceIdCol.isScanning ? (0.94 + 0.08 * pulseFactor) : 1.0)
+                                    Behavior on scale {
+                                        NumberAnimation { duration: 220; easing.type: Easing.OutBack }
+                                    }
+                                    Behavior on color {
+                                        ColorAnimation { duration: 180 }
+                                    }
+
+                                    SequentialAnimation on pulseFactor {
+                                        running: faceIdCol.isScanning
+                                        loops: Animation.Infinite
+                                        onRunningChanged: {
+                                            if (!running) faceIdIcon.pulseFactor = 1.0;
+                                        }
+                                        NumberAnimation { to: 0.45; duration: 600; easing.type: Easing.InOutSine }
+                                        NumberAnimation { to: 1.0; duration: 600; easing.type: Easing.InOutSine }
+                                    }
+                                }
+                            }
+
+                            StyledText {
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.weight: Font.DemiBold
+                                color: faceIdCol.isFailed ? Appearance.colors.colError : Appearance.colors.colOnSurface
+                                text: faceIdCol.isVerified
+                                    ? Translation.tr("Verified")
+                                    : (faceIdCol.isFailed ? Translation.tr("Use password") : Translation.tr("Face ID"))
+                                Behavior on color {
+                                    ColorAnimation { duration: 180 }
                                 }
                             }
                         }

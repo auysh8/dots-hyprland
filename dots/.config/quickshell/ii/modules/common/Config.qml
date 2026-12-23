@@ -542,6 +542,7 @@ Singleton {
                 property JsonObject security: JsonObject {
                     property bool unlockKeyring: true
                     property bool requirePasswordToPower: false
+                    property bool confirmFaceUnlock: true
                 }
                 property bool materialShapeChars: true
             }

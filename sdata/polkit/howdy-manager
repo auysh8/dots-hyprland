@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# Privileged helper for managing Howdy Face ID from Quickshell Settings.
+# Intended to be installed root-owned (0755) at /usr/local/bin/howdy-manager
+# and invoked via: pkexec /usr/local/bin/howdy-manager <subcommand> [args...]
+#
+# Always resolves the target user strictly from PKEXEC_UID (or SUDO_UID / UID)
+# so callers cannot modify another user's face models.
+
+set -euo pipefail
+
+die() {
+    echo "howdy-manager: $*" >&2
+    exit 1
+}
+
+[ "$(id -u)" -eq 0 ] || die "must be run as root (use pkexec)"
+
+resolve_target_user() {
+    local uid=""
+    if [ -n "${PKEXEC_UID:-}" ]; then
+        uid="$PKEXEC_UID"
+    elif [ -n "${SUDO_UID:-}" ]; then
+        uid="$SUDO_UID"
+    else
+        uid="0"
+    fi
+    [[ "$uid" =~ ^[0-9]+$ ]] || die "invalid caller UID"
+    local user
+    user="$(id -un "$uid" 2>/dev/null || true)"
+    [ -n "$user" ] || die "could not resolve user for UID $uid"
+    printf '%s\n' "$user"
+}
+
+check_howdy() {
+    command -v howdy >/dev/null 2>&1 || die "howdy is not installed"
+}
+
+set_ini_key() {
+    local file="$1" key="$2" value="$3"
+    [ -f "$file" ] || die "missing $file"
+    if grep -qE "^${key}[[:space:]]*=" "$file"; then
+        sed -i "s|^${key}[[:space:]]*=.*|${key} = ${value}|" "$file"
+    else
+        die "key '$key' not found in $file"
+    fi
+}
+
+enable_sudo_pam() {
+    local pam_file="/etc/pam.d/sudo"
+    local bak_file="/etc/pam.d/sudo.bak"
+    [ -f /usr/lib/security/pam_howdy.so ] || die "pam_howdy.so not found"
+    [ -f /usr/lib/security/pam_exec.so ] || die "pam_exec.so not found"
+    [ -f /usr/lib/security/pam_permit.so ] || die "pam_permit.so not found"
+    [ -x /usr/local/bin/howdy-island-notify.sh ] || die "/usr/local/bin/howdy-island-notify.sh not installed"
+
+    if [ ! -f "$bak_file" ]; then
+        cp -p "$pam_file" "$bak_file"
+    fi
+
+    local tmp
+    tmp="$(mktemp /etc/pam.d/.sudo.XXXXXX)"
+    cat >"$tmp" <<'EOF'
+#%PAM-1.0
+auth		optional	pam_exec.so quiet /usr/local/bin/howdy-island-notify.sh scanning
+auth		[success=ok default=2]	pam_howdy.so
+auth		optional	pam_exec.so quiet /usr/local/bin/howdy-island-notify.sh verified
+auth		sufficient	pam_permit.so
+auth		optional	pam_exec.so quiet /usr/local/bin/howdy-island-notify.sh failed
+auth		include		system-auth
+account		include		system-auth
+session		include		system-auth
+session		optional	pam_systemd.so class=none
+EOF
+    chmod 0644 "$tmp"
+    chown root:root "$tmp"
+    mv "$tmp" "$pam_file"
+    echo "Enabled Face ID for sudo"
+}
+
+disable_sudo_pam() {
+    local pam_file="/etc/pam.d/sudo"
+    local bak_file="/etc/pam.d/sudo.bak"
+    if [ -f "$bak_file" ] && ! grep -q 'pam_howdy\.so' "$bak_file"; then
+        local tmp
+        tmp="$(mktemp /etc/pam.d/.sudo.XXXXXX)"
+        cp "$bak_file" "$tmp"
+        chmod 0644 "$tmp"
+        chown root:root "$tmp"
+        mv "$tmp" "$pam_file"
+    else
+        local tmp
+        tmp="$(mktemp /etc/pam.d/.sudo.XXXXXX)"
+        grep -vE 'pam_howdy\.so|howdy-island-notify\.sh|pam_permit\.so' "$pam_file" >"$tmp"
+        chmod 0644 "$tmp"
+        chown root:root "$tmp"
+        mv "$tmp" "$pam_file"
+    fi
+    echo "Disabled Face ID for sudo"
+}
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+    add)
+        check_howdy
+        target_user="$(resolve_target_user)"
+        label="${1:-}"
+        # Strip control chars and commas, clamp to 24 chars
+        label="$(printf '%s' "$label" | tr -d ',\r\n\t' | cut -c1-24)"
+        label="${label:-Model}"
+        exec howdy -U "$target_user" -y add "$label"
+        ;;
+    remove)
+        check_howdy
+        target_user="$(resolve_target_user)"
+        id="${1:-}"
+        [[ "$id" =~ ^[0-9]+$ ]] || die "invalid model id"
+        exec howdy -U "$target_user" -y remove "$id"
+        ;;
+    clear)
+        check_howdy
+        target_user="$(resolve_target_user)"
+        exec howdy -U "$target_user" -y clear
+        ;;
+    set-enabled)
+        check_howdy
+        flag="${1:-}"
+        case "$flag" in
+            1|true|on|enable) exec howdy disable 0 ;;
+            0|false|off|disable) exec howdy disable 1 ;;
+            *) die "usage: set-enabled <0|1>" ;;
+        esac
+        ;;
+    set-config)
+        check_howdy
+        key="${1:-}"
+        val="${2:-}"
+        cfg="/etc/howdy/config.ini"
+        case "$key" in
+            device_path)
+                [[ "$val" =~ ^/dev/(video[0-9]+|v4l/by-(id|path)/[A-Za-z0-9._:-]+)$ ]] || die "invalid device_path"
+                [ -e "$val" ] || die "device does not exist: $val"
+                set_ini_key "$cfg" "device_path" "$val"
+                ;;
+            certainty)
+                [[ "$val" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "invalid certainty"
+                awk -v v="$val" 'BEGIN { exit !(v >= 1.0 && v <= 10.0) }' || die "certainty must be 1.0-10.0"
+                set_ini_key "$cfg" "certainty" "$val"
+                ;;
+            timeout)
+                [[ "$val" =~ ^[0-9]+$ ]] || die "invalid timeout"
+                [ "$val" -ge 1 ] && [ "$val" -le 15 ] || die "timeout must be 1-15"
+                set_ini_key "$cfg" "timeout" "$val"
+                ;;
+            dark_threshold)
+                [[ "$val" =~ ^[0-9]+$ ]] || die "invalid dark_threshold"
+                [ "$val" -ge 1 ] && [ "$val" -le 100 ] || die "dark_threshold must be 1-100"
+                set_ini_key "$cfg" "dark_threshold" "$val"
+                ;;
+            *)
+                die "unsupported config key: $key"
+                ;;
+        esac
+        echo "Updated $key"
+        ;;
+    set-sudo-pam)
+        action="${1:-}"
+        case "$action" in
+            enable|on|1|true) enable_sudo_pam ;;
+            disable|off|0|false) disable_sudo_pam ;;
+            *) die "usage: set-sudo-pam <enable|disable>" ;;
+        esac
+        ;;
+    *)
+        die "usage: howdy-manager <add [label]|remove <id>|clear|set-enabled <0|1>|set-config <key> <val>|set-sudo-pam <enable|disable>>"
+        ;;
+esac

@@ -19,6 +19,7 @@ Item {
             subpages: [
                 { name: Translation.tr("Quick settings"), icon: "instant_mix", component: "QuickConfig.qml" },
                 { name: Translation.tr("General configuration"), icon: "browse", component: "GeneralConfig.qml" },
+                { name: Translation.tr("Face ID"), icon: "face", component: "FaceIdConfig.qml" },
                 { name: Translation.tr("Advanced settings"), icon: "construction", component: "AdvancedConfig.qml" }
             ]
         },

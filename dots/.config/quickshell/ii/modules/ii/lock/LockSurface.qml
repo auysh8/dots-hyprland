@@ -18,7 +18,27 @@ MouseArea {
     property bool active: false
     property bool showInputField: active || context.currentText.length > 0
     readonly property bool requirePasswordToPower: Config.options.lock.security.requirePasswordToPower
-    readonly property bool hasUnlockError: GlobalStates.screenUnlockFailed || root.context.fingerScanFailed
+    readonly property bool hasUnlockError: GlobalStates.screenUnlockFailed || root.context.fingerScanFailed || root.context.faceScanFailed || root.context.faceScanError
+    readonly property string lockedPillText: {
+        if (root.context.faceVerified) return Translation.tr("Press Enter to unlock");
+        if (GlobalStates.screenUnlockFailed) return Translation.tr("Try again");
+        if (root.context.faceScanError) return Translation.tr("Camera unavailable");
+        if (root.context.faceScanFailed) {
+            if (root.context.faceStatusKind === "timeout") return Translation.tr("Face scan timed out");
+            if (root.context.faceStatusKind === "dark") return Translation.tr("Too dark to scan");
+            return Translation.tr("Face not recognized");
+        }
+        if (root.context.fingerScanFailed) return Translation.tr("Try again");
+        if (root.context.faceActive && root.context.currentText.length === 0) return Translation.tr("Scanning face...");
+        return Translation.tr("Locked");
+    }
+    readonly property string lockedPillIcon: {
+        if (root.context.faceVerified) return "lock_open";
+        if (root.context.faceScanError) return "videocam_off";
+        if (root.hasUnlockError) return "error";
+        if (root.context.faceActive && root.context.currentText.length === 0) return "face";
+        return "lock";
+    }
 
     // Force focus on entry
     function forceFieldFocus() {
@@ -167,7 +187,7 @@ MouseArea {
                 MaterialSymbol {
                     anchors.verticalCenter: parent.verticalCenter
                     iconSize: Appearance.font.pixelSize.larger
-                    text: root.hasUnlockError ? "error" : "lock"
+                    text: root.lockedPillIcon
                     color: root.hasUnlockError ? Appearance.colors.colError : Appearance.colors.colPrimary
 
                     Behavior on color {
@@ -181,8 +201,8 @@ MouseArea {
 
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.hasUnlockError ? Translation.tr("Try again") : Translation.tr("Locked")
-                    color: root.hasUnlockError ? Appearance.colors.colError : Appearance.colors.colOnSurfaceVariant
+                    text: root.lockedPillText
+                    color: root.hasUnlockError ? Appearance.colors.colError : (root.context.faceVerified ? Appearance.colors.colPrimary : Appearance.colors.colOnSurfaceVariant)
                     font {
                         pixelSize: Appearance.font.pixelSize.normal
                         weight: Font.Medium
@@ -194,6 +214,19 @@ MouseArea {
                             easing.type: Easing.BezierSpline
                             easing.bezierCurve: Appearance.animationCurves.expressiveEffects
                         }
+                    }
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: root.context.faceVerified || root.context.faceScanFailed || root.context.faceScanError
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: {
+                    if (root.context.faceVerified) {
+                        root.context.tryUnlock(root.ctrlHeld);
+                    } else {
+                        root.context.retryFaceUnlock();
                     }
                 }
             }
@@ -215,35 +248,60 @@ MouseArea {
         scale: root.toolbarScale
         opacity: root.toolbarOpacity
 
-        // Fingerprint / keyboard icon — crossfades to indicate state
+        // Biometric (fingerprint / face) / keyboard icon — crossfades to indicate state
         Loader {
             id: fingerprintLoader
             Layout.leftMargin: 10
             Layout.rightMargin: 6
             Layout.alignment: Qt.AlignVCenter
-            active: root.context.fingerprintsConfigured
+            active: root.context.fingerprintsConfigured || root.context.faceConfigured
             visible: active
 
             sourceComponent: Item {
+                id: biometricItem
                 implicitWidth: Appearance.font.pixelSize.hugeass
                 implicitHeight: Appearance.font.pixelSize.hugeass
 
-                // true = user is typing, fingerprint is paused
+                // true = user is typing, biometrics are paused
                 readonly property bool isTyping: root.context.currentText.length > 0
+                readonly property bool faceOnly: !root.context.fingerprintsConfigured && root.context.faceConfigured
 
-                // Fingerprint icon — visible when idle
+                // Biometric icon — visible when idle
                 MaterialSymbol {
+                    id: biometricIcon
                     anchors.centerIn: parent
                     fill: 1
-                    text: "fingerprint"
+                    text: {
+                        if (biometricItem.faceOnly) {
+                            if (root.context.faceVerified) return "check_circle";
+                            if (root.context.faceScanError) return "videocam_off";
+                            return "face";
+                        }
+                        return "fingerprint";
+                    }
                     iconSize: Appearance.font.pixelSize.hugeass
-                    color: Appearance.colors.colOnSurfaceVariant
-                    opacity: parent.isTyping ? 0 : 1
+                    color: {
+                        if (root.context.faceVerified) return Appearance.colors.colPrimary;
+                        if (root.context.faceScanError || root.context.faceScanFailed || root.context.fingerScanFailed) return Appearance.colors.colError;
+                        return Appearance.colors.colOnSurfaceVariant;
+                    }
+                    property real pulseFactor: 1.0
+                    opacity: (biometricItem.isTyping ? 0 : 1) * pulseFactor
                     Behavior on opacity {
                         NumberAnimation {
                             duration: Appearance.animation.elementMoveFast.duration
                             easing.type: Appearance.animation.elementMoveFast.type
                         }
+                    }
+
+                    SequentialAnimation on pulseFactor {
+                        running: !biometricItem.isTyping && root.context.faceActive && biometricItem.faceOnly && !root.context.faceVerified
+                        loops: Animation.Infinite
+                        onRunningChanged: {
+                            if (!running) biometricIcon.pulseFactor = 1.0;
+                        }
+                        NumberAnimation { to: 0.45; duration: 700; easing.type: Easing.InOutSine }
+                        NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutSine }
                     }
                 }
 
@@ -254,12 +312,34 @@ MouseArea {
                     text: "keyboard"
                     iconSize: Appearance.font.pixelSize.hugeass
                     color: Appearance.colors.colOnSurfaceVariant
-                    opacity: parent.isTyping ? 1 : 0
+                    opacity: biometricItem.isTyping ? 1 : 0
                     Behavior on opacity {
                         NumberAnimation {
                             duration: Appearance.animation.elementMoveFast.duration
                             easing.type: Appearance.animation.elementMoveFast.type
                         }
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: biometricItem.faceOnly && !biometricItem.isTyping
+                    cursorShape: (root.context.faceVerified || root.context.faceScanFailed || root.context.faceScanError || !root.context.faceActive) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: {
+                        if (root.context.faceVerified) {
+                            root.context.tryUnlock(root.ctrlHeld);
+                        } else if (!root.context.faceActive) {
+                            root.context.retryFaceUnlock();
+                        }
+                    }
+                }
+
+                StyledToolTip {
+                    extraVisibleCondition: biometricItem.faceOnly && !biometricItem.isTyping
+                    text: {
+                        if (root.context.faceVerified) return Translation.tr("Face recognized — press Enter to unlock");
+                        if (root.context.faceActive) return Translation.tr("Scanning face...");
+                        return Translation.tr("Click to retry face scan");
                     }
                 }
             }
@@ -268,7 +348,7 @@ MouseArea {
         ToolbarTextField {
             id: passwordBox
             Layout.rightMargin: -Layout.leftMargin
-            placeholderText: GlobalStates.screenUnlockFailed ? Translation.tr("Incorrect password") : Translation.tr("Enter password")
+            placeholderText: root.context.faceVerified ? Translation.tr("Press Enter to unlock") : (GlobalStates.screenUnlockFailed ? Translation.tr("Incorrect password") : Translation.tr("Enter password"))
 
             // Style
             clip: true
@@ -353,6 +433,7 @@ MouseArea {
                 iconSize: 24
                 text: {
                     if (root.context.targetAction === LockContext.ActionEnum.Unlock) {
+                        if (root.context.faceVerified && root.context.currentText.length === 0) return "lock_open";
                         return root.ctrlHeld ? "coffee" : "arrow_right_alt";
                     } else if (root.context.targetAction === LockContext.ActionEnum.Poweroff) {
                         return "power_settings_new";

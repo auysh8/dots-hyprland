@@ -80,6 +80,52 @@ function install_app_remover(){
   fi
 }
 
+function setup_face_id(){
+  local polkit_dir="${REPO_ROOT}/sdata/polkit"
+  local notify_script="${REPO_ROOT}/dots/.config/quickshell/ii/scripts/howdy/howdy-island-notify.sh"
+
+  if [[ -f "$notify_script" ]]; then
+    printf "${STY_CYAN}[$0]: Installing Face ID Dynamic Island notifier...${STY_RST}\n"
+    v sudo install -o root -g root -m 755 "$notify_script" /usr/local/bin/howdy-island-notify.sh
+  fi
+  if [[ -f "${polkit_dir}/howdy-manager" ]]; then
+    printf "${STY_CYAN}[$0]: Installing Face ID manager helper and polkit policy...${STY_RST}\n"
+    v sudo install -o root -g root -m 755 "${polkit_dir}/howdy-manager" /usr/local/bin/howdy-manager
+  fi
+  if [[ -f "${polkit_dir}/org.mainstreamos.howdy-manager.policy" ]]; then
+    v sudo install -o root -g root -m 644 "${polkit_dir}/org.mainstreamos.howdy-manager.policy" /usr/share/polkit-1/actions/org.mainstreamos.howdy-manager.policy
+  fi
+
+  # Optional AUR install on Arch when a camera is present
+  if [[ "$OS_GROUP_ID" == "arch" ]] && [[ -e /dev/video0 ]] && ! command -v howdy >/dev/null 2>&1; then
+    if command -v yay >/dev/null 2>&1; then
+      printf "${STY_YELLOW}[$0]: Webcam detected. Install Howdy for Face ID unlock? (Note: python-dlib may take ~15 min to build)${STY_RST}\n"
+      read -r -p "Install howdy from AUR? [y/N]: " ans || true
+      if [[ "${ans,,}" == "y" || "${ans,,}" == "yes" ]]; then
+        v yay -S --needed howdy
+      fi
+    fi
+  fi
+
+  if [[ -f /etc/howdy/config.ini ]]; then
+    if grep -qE '^device_path[[:space:]]*=[[:space:]]*none' /etc/howdy/config.ini && [[ -e /dev/video0 ]]; then
+      printf "${STY_CYAN}[$0]: Setting default Howdy camera to /dev/video0...${STY_RST}\n"
+      v sudo sed -i 's|^device_path[[:space:]]*=[[:space:]]*none|device_path = /dev/video0|' /etc/howdy/config.ini
+    fi
+    v sudo sed -i 's|^timeout_notice[[:space:]]*=.*|timeout_notice = false|' /etc/howdy/config.ini
+    v sudo sed -i 's|^no_confirmation[[:space:]]*=.*|no_confirmation = true|' /etc/howdy/config.ini
+
+    if [[ -f /etc/pam.d/sudo ]] && ! grep -q 'pam_howdy\.so' /etc/pam.d/sudo && [[ -x /usr/local/bin/howdy-manager ]]; then
+      printf "${STY_YELLOW}[$0]: Enable Face ID for sudo? (RGB webcams are less secure than IR cameras; password remains the fallback)${STY_RST}\n"
+      read -r -p "Enable Face ID for sudo? [y/N]: " ans_sudo || true
+      if [[ "${ans_sudo,,}" == "y" || "${ans_sudo,,}" == "yes" ]]; then
+        v sudo /usr/local/bin/howdy-manager set-sudo-pam enable
+      fi
+    fi
+    printf "${STY_GREEN}[$0]: Face ID is ready. Enroll your face in Settings -> Face ID (or run: sudo howdy add).${STY_RST}\n"
+  fi
+}
+
 function setup_geoclue(){
   local geoclue_conf="${REPO_ROOT}/sdata/geoclue/99-beacondb.conf"
   if [[ -f "$geoclue_conf" ]]; then
@@ -103,6 +149,9 @@ v compile_native_helpers
 
 showfun install_app_remover
 v install_app_remover
+
+showfun setup_face_id
+v setup_face_id
 
 showfun setup_geoclue
 v setup_geoclue

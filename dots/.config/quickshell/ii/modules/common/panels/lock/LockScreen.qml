@@ -54,6 +54,7 @@ Scope {
                 if (GlobalStates.screenLocked) {
                     lockContext.reset();
                     lockContext.tryFingerUnlock();
+                    lockContext.tryFaceUnlock();
                 }
             }
         }
@@ -68,8 +69,8 @@ Scope {
                 return;
             }
 
-            // Unlock the keyring if configured to do so
-            if (Config.options.lock.security.unlockKeyring) root.unlockKeyring(); // Async
+            // Unlock the keyring if configured and a password was actually entered
+            if (Config.options.lock.security.unlockKeyring && lockContext.currentText.length > 0) root.unlockKeyring(); // Async
 
             // Unlock the screen before exiting, or the compositor will display a
             // fallback lock you can't interact with.

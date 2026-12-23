@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+    polkit action for managing Howdy Face ID models, config, and sudo PAM.
+
+    Unlike app-remover, Face ID management is security-sensitive so NO
+    passwordless rule is shipped. `auth_admin_keep` prompts once in an active
+    local session and caches authorization briefly (~5 minutes).
+-->
+<policyconfig>
+    <vendor>Mainstream OS</vendor>
+    <vendor_url>https://mainstreamos.org</vendor_url>
+    <icon_name>face-smile</icon_name>
+
+    <action id="org.mainstreamos.howdy-manager">
+        <description>Manage Face ID authentication</description>
+        <description xml:lang="en_US">Manage Face ID authentication</description>
+        <message>Authentication is required to manage Face ID settings and face models</message>
+        <message xml:lang="en_US">Authentication is required to manage Face ID settings and face models</message>
+        <defaults>
+            <allow_any>auth_admin</allow_any>
+            <allow_inactive>auth_admin</allow_inactive>
+            <allow_active>auth_admin_keep</allow_active>
+        </defaults>
+        <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/howdy-manager</annotate>
+        <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+    </action>
+</policyconfig>

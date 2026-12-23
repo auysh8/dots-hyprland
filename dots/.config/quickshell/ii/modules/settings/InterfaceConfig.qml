@@ -365,6 +365,18 @@ ContentPage {
                     text: Translation.tr("This is usually safe and needed for your browser and AI sidebar anyway\nMostly useful for those who use lock on startup instead of a display manager that does it (GDM, SDDM, etc.)")
                 }
             }
+
+            ConfigSwitch {
+                buttonIcon: "lock_open"
+                text: Translation.tr('Require Enter after face unlock')
+                checked: Config.options.lock.security.confirmFaceUnlock
+                onCheckedChanged: {
+                    Config.options.lock.security.confirmFaceUnlock = checked;
+                }
+                StyledToolTip {
+                    text: Translation.tr("Keep the lock screen open with a verified indicator until you press Enter or click unlock")
+                }
+            }
         }
 
         ContentSubsection {
