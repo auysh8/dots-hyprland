@@ -12,6 +12,43 @@ ContentPage {
     forceWidth: true
 
     property string currentAnimProfile: Config.options.appearance.animationProfile
+    property real currentUiScale: 1.0
+    property real pendingUiScale: 1.0
+    property bool uiScaleLoaded: false
+
+    function applyUiScale(scaleVal) {
+        const scaleStr = Number(scaleVal).toFixed(2).replace(/\.?0+$/, "");
+        const shellPath = CF.FileUtils.trimFileProtocol(Quickshell.shellPath("shell.qml"));
+        const settingsPath = CF.FileUtils.trimFileProtocol(Quickshell.shellPath("settings.qml"));
+        const py = [
+            "import re, sys",
+            "scale = sys.argv[1]",
+            "pat = re.compile(r'^/{2,4}@\\s*pragma\\s+Env\\s+QT_SCALE_FACTOR=.*$', re.MULTILINE)",
+            "repl = f'//@ pragma Env QT_SCALE_FACTOR={scale}'",
+            "for p in sys.argv[2:]:",
+            "    with open(p, 'r', encoding='utf-8') as f: s = f.read()",
+            "    s2, n = pat.subn(repl, s, count=1)",
+            "    if n:",
+            "        with open(p, 'w', encoding='utf-8') as f: f.write(s2)"
+        ].join("\n");
+        const cmd = `python3 -c "${py}" '${scaleStr}' '${shellPath}' '${settingsPath}' && (killall qs quickshell 2>/dev/null || true) && sleep 0.2 && nohup qs -c ii >/dev/null 2>&1 &`;
+        Quickshell.execDetached(["bash", "-c", cmd]);
+    }
+
+    FileView {
+        id: shellQmlScaleFile
+        path: CF.FileUtils.trimFileProtocol(Quickshell.shellPath("shell.qml"))
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            const txt = shellQmlScaleFile.text() || "";
+            const match = txt.match(/^\/\/@\s*pragma\s+Env\s+QT_SCALE_FACTOR=([0-9]+(?:\.[0-9]+)?)/m);
+            const parsed = match ? parseFloat(match[1]) : 1.0;
+            root.currentUiScale = parsed;
+            root.pendingUiScale = parsed;
+            root.uiScaleLoaded = true;
+        }
+    }
 
     FileView {
         id: activeAnimationFile
@@ -24,6 +61,47 @@ ContentPage {
             if (fileVal && fileVal.length > 0 && fileVal !== root.currentAnimProfile) {
                 root.currentAnimProfile = fileVal;
                 Config.options.appearance.animationProfile = fileVal;
+            }
+        }
+    }
+
+    ContentSection {
+        icon: "aspect_ratio"
+        title: Translation.tr("UI Scale")
+
+        ConfigSlider {
+            text: Translation.tr("Scale factor")
+            buttonIcon: "zoom_in"
+            usePercentTooltip: true
+            from: 0.65
+            to: 1.50
+            stepSize: 0.05
+            value: root.pendingUiScale
+            onValueChanged: {
+                if (root.uiScaleLoaded) {
+                    root.pendingUiScale = Math.round(value * 100) / 100;
+                }
+            }
+            StyledToolTip {
+                text: Translation.tr("Adjusts QT_SCALE_FACTOR for Quickshell (requires shell restart)")
+            }
+        }
+
+        ConfigRow {
+            uniform: true
+            RippleButtonWithIcon {
+                Layout.fillWidth: true
+                materialIcon: "restart_alt"
+                mainText: Translation.tr("Reset (100%)")
+                enabled: Math.abs(root.pendingUiScale - 1.0) > 0.001
+                onClicked: root.pendingUiScale = 1.0
+            }
+            RippleButtonWithIcon {
+                Layout.fillWidth: true
+                materialIcon: "check"
+                mainText: Translation.tr("Apply & Restart Shell")
+                enabled: root.uiScaleLoaded && Math.abs(root.pendingUiScale - root.currentUiScale) > 0.001
+                onClicked: root.applyUiScale(root.pendingUiScale)
             }
         }
     }

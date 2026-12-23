@@ -30,21 +30,34 @@ Singleton {
 
     function iconPath(name, fallback) {
         void root.iconRevision
-        const usesStartupTheme = root.startupIconTheme === "" || root.iconTheme === root.startupIconTheme
-        if (usesStartupTheme || !name || name.startsWith("/") || name.startsWith("file:")) {
+        if (!root.iconTheme || !name || name.startsWith("/") || name.startsWith("file:")) {
             return root.defaultIconPath(name, fallback)
         }
         const themeIcons = root.resolvedIcons[root.iconTheme]
         if (themeIcons && name in themeIcons) {
             const found = themeIcons[name]
             if (found !== "") return "file://" + found
-            return fallback === true ? "" : root.defaultIconPath(name, fallback)
+            if (fallback === true) return ""
+            if (typeof fallback === "string" && fallback.length > 0 && fallback !== name) {
+                if (fallback in themeIcons) {
+                    const fallbackFound = themeIcons[fallback]
+                    if (fallbackFound !== "") return "file://" + fallbackFound
+                } else {
+                    root.queueIcon(fallback)
+                }
+            }
+            return root.defaultIconPath(name, fallback)
         }
         root.queueIcon(name)
+        if (typeof fallback === "string" && fallback.length > 0 && fallback !== name) {
+            root.queueIcon(fallback)
+        }
         return root.defaultIconPath(name, fallback)
     }
 
     function queueIcon(name) {
+        const themeIcons = root.resolvedIcons[root.iconTheme]
+        if (themeIcons && name in themeIcons) return
         if (root.iconQueue.names.includes(name)) return
         root.iconQueue.names.push(name)
         resolveTimer.restart()
